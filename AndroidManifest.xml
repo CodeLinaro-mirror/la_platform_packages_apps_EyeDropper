@@ -32,7 +32,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".desktop.DesktopService"
+            android:name=".DesktopService"
             android:exported="false">
         </service>
     </application>

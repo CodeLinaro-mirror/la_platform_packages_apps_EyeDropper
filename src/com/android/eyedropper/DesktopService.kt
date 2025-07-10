@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.eyedropper.desktop
+package com.android.eyedropper
 
 import android.app.Service
 import android.content.Context
@@ -35,12 +35,11 @@ private const val TAG = "DesktopService"
  * Service bound to MainActivity responsible for displaying and managing the Desktop UI.
  */
 @AndroidEntryPoint(Service::class)
-class DesktopService : Hilt_DesktopService() {
+class DesktopService : Hilt_DesktopService(), EyeDropperService {
     private val binder = LocalBinder()
     @Inject lateinit var mainHandler: Handler
     @Inject @ApplicationContext lateinit var context: Context
-    @jakarta.inject.Inject
-    lateinit var inputHelper: InputHelper
+    @Inject lateinit var inputHelper: InputHelper
     lateinit var abortCallback: () -> Unit
     val inputDeviceListener =
         object : InputManager.InputDeviceListener {
@@ -66,5 +65,15 @@ class DesktopService : Hilt_DesktopService() {
     override fun onBind(intent: Intent): IBinder {
         Log.d(TAG, "onBind called")
         return binder
+    }
+
+    override fun showUiOverlay(onSelectColor: () -> Unit, onAbort: () -> Unit) {
+        // TODO: b/429262861 - Implement reticle to call onSelectColor on click and onAbort on ESC
+        onSelectColor()
+        onAbort()
+    }
+
+    override fun removeUiOverlay() {
+        // TODO: b/429262861 - Implement reticle
     }
 }

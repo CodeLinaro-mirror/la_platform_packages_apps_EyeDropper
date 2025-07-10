@@ -16,19 +16,21 @@
 
 package com.android.eyedropper
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.graphics.Color
 import android.os.IBinder
 import android.util.Log
 import androidx.activity.ComponentActivity
-import com.android.eyedropper.desktop.DesktopService
 import com.android.eyedropper.util.InputHelper
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
 
 private const val TAG = "MainActivity"
+private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
 
 /**
  * The entry point of request that delegates to one of the UX implementations.
@@ -45,9 +47,8 @@ class MainActivity : Hilt_MainActivity() {
         override fun onServiceConnected(className: ComponentName, service: IBinder) {
             val binder = service as DesktopService.LocalBinder
             desktopService = binder.getService()
-            desktopService.abortCallback = {
-                finish()
-            }
+            desktopService.abortCallback = ::onAbort
+            desktopService.showUiOverlay(::onSelectColor, ::onAbort)
             inputHelper.registerInputDeviceListener(desktopService.inputDeviceListener)
             isBound = true
         }
@@ -79,5 +80,20 @@ class MainActivity : Hilt_MainActivity() {
             unbindService(desktopConnection)
             isBound = false
         }
+    }
+
+    private fun onSelectColor() {
+        // TODO: b/429263139 - Obtain actual color from coordinate
+        val randomBlue: Int = Color.rgb(0, 0, (1..255).random())
+        val color = randomBlue
+        val resultIntent = Intent().apply {
+            putExtra(EXTRA_COLOR, color)
+        }
+        Log.d(TAG, "Set color result")
+        setResult(Activity.RESULT_OK, resultIntent)
+    }
+
+    private fun onAbort() {
+        finish()
     }
 }
