@@ -18,6 +18,7 @@ package com.android.eyedropper.di
 
 import android.content.Context
 import android.hardware.input.InputManager
+import android.view.WindowManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,10 +28,16 @@ import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object InputManagerModule {
+object SystemServiceModule {
     @Provides
     @Singleton
     fun provideInputManager(@ApplicationContext context: Context): InputManager {
         return context.getSystemService(Context.INPUT_SERVICE) as InputManager
+    }
+
+    @Provides
+    @Singleton
+    fun provideWindowManager(@ApplicationContext context: Context): WindowManager {
+        return context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     }
 }

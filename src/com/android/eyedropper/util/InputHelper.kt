@@ -25,25 +25,35 @@ import javax.inject.Singleton
 @Singleton // Match scope of InputManager
 class InputHelper @Inject constructor(
     private val inputManager: InputManager,
-    private val mainThreadHandler: Handler
+    private val mainThreadHandler: Handler,
+
 ) {
-    fun isPhysicalKeyboard(deviceId: Int): Boolean {
-        val device = inputManager.getInputDevice(deviceId) ?: return false
-        return device.supportsSource(InputDevice.SOURCE_KEYBOARD) && !device.isVirtual
+    fun getInputDeviceIds(): IntArray {
+        return inputManager.inputDeviceIds
     }
 
-    fun isMouse(deviceId: Int): Boolean {
-        val device = inputManager.getInputDevice(deviceId) ?: return false
-        return device.supportsSource(InputDevice.SOURCE_MOUSE) && !device.isVirtual
+    fun isDesktopMode(): Boolean {
+        return hasMouseConnected() && hasKeyboardConnected()
     }
 
     fun hasKeyboardConnected(): Boolean {
-        return inputManager.inputDeviceIds.any { deviceId -> isPhysicalKeyboard(deviceId) }
+        return inputManager.inputDeviceIds.any { deviceId -> isFullKeyboard(deviceId) }
     }
 
     fun hasMouseConnected(): Boolean {
         return inputManager.inputDeviceIds.any { deviceId -> isMouse(deviceId)
         }
+    }
+
+    fun isFullKeyboard(deviceId: Int): Boolean {
+        val device = inputManager.getInputDevice(deviceId) ?: return false
+        return device.isEnabled && device.isFullKeyboard && !device.isVirtual
+    }
+
+    fun isMouse(deviceId: Int): Boolean {
+        val device = inputManager.getInputDevice(deviceId) ?: return false
+        return device.supportsSource(InputDevice.SOURCE_MOUSE) &&
+                !device.isVirtual && device.isEnabled
     }
 
     fun registerInputDeviceListener(listener: InputManager.InputDeviceListener) {

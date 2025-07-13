@@ -17,14 +17,12 @@
 package com.android.eyedropper
 
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.ServiceConnection
-import android.graphics.Color
-import android.os.IBinder
 import android.util.Log
 import androidx.activity.ComponentActivity
+import com.android.eyedropper.desktop.DesktopControllerService
+import com.android.eyedropper.desktop.DesktopServiceConnection
 import com.android.eyedropper.util.InputHelper
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
@@ -32,68 +30,81 @@ import jakarta.inject.Inject
 private const val TAG = "MainActivity"
 private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
 
+enum class Mode {
+    DESKTOP, TOUCHSCREEN
+}
+
 /**
  * The entry point of request that delegates to one of the UX implementations.
  */
 @AndroidEntryPoint(ComponentActivity::class)
 class MainActivity : Hilt_MainActivity() {
     @Inject lateinit var inputHelper: InputHelper
-    private var isBound: Boolean = false
 
-    // TODO: b/399172476 - Create EyeDropperService superclass/interface
-    private lateinit var desktopService: DesktopService
+    private lateinit var mode: Mode
 
-    private val desktopConnection = object : ServiceConnection {
-        override fun onServiceConnected(className: ComponentName, service: IBinder) {
-            val binder = service as DesktopService.LocalBinder
-            desktopService = binder.getService()
-            desktopService.abortCallback = ::onAbort
-            desktopService.showUiOverlay(::onSelectColor, ::onAbort)
-            inputHelper.registerInputDeviceListener(desktopService.inputDeviceListener)
-            isBound = true
-        }
-
-        override fun onServiceDisconnected(arg0: ComponentName) {
-            inputHelper.unregisterInputDeviceListener(desktopService.inputDeviceListener)
-            isBound = false
-        }
-    }
+    // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
+    private val desktopConnection = DesktopServiceConnection(::sendColorResult, ::onAbort)
 
     override fun onStart() {
-        Log.d(TAG, "onStart called")
         super.onStart()
-        if (inputHelper.hasKeyboardConnected() && inputHelper.hasMouseConnected()) {
+        if (inputHelper.isDesktopMode()) {
+            mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
             // Create Desktop UI service if doesn't exist, then bind
-            val bindIntent = Intent(this, DesktopService::class.java)
-            val success = bindService(bindIntent, desktopConnection, Context.BIND_AUTO_CREATE)
-            Log.d(TAG, "bindService to DesktopService result: $success")
+            val bindIntent = Intent(this, DesktopControllerService::class.java).also {intent -> }
+            bindService(bindIntent, desktopConnection, Context.BIND_AUTO_CREATE)
         } else {
             // TODO: b/399172476 - Implement TouchscreenUI
-            throw Exception("Touchscreen UI not yet implemented.")
+            Log.e(TAG, "Touchscreen mode not implemented")
+            finish()
         }
     }
 
     override fun onStop() {
-        Log.d(TAG, "onStop called")
+        Log.d(TAG, "onStop called, isBound = $desktopConnection.isBound")
         super.onStop()
-        if (isBound) {
-            unbindService(desktopConnection)
-            isBound = false
+        if (mode == Mode.DESKTOP) {
+            if (!desktopConnection.isBound) return
+            try {
+                unbindService(desktopConnection)
+                desktopConnection.isBound = false
+            } catch (e: IllegalArgumentException) {
+                Log.e(TAG, "Error unbinding service: $e")
+            } catch (e: Exception) {
+                Log.d(TAG, "Error on onStop teardown: $e")
+            }
+        } else {
+            // TODO: b/399172476 - Implement TouchscreenUI
+            Log.e(TAG, "Touchscreen mode not implemented")
+            finish()
         }
     }
 
-    private fun onSelectColor() {
-        // TODO: b/429263139 - Obtain actual color from coordinate
-        val randomBlue: Int = Color.rgb(0, 0, (1..255).random())
-        val color = randomBlue
+    /**
+     * Color retrieval is implemented as a callback chain where (1) the overlay Composable
+     * retrieves the click coordinate, (2) the Service retrieves the color, and (3) this
+     * MainActivity must send it back and call finish().
+     *
+     * This function isolates (3).
+     */
+    private fun sendColorResult(colorInt: Int) {
+        Log.d(TAG, "sendColorResult called! sending over $colorInt")
         val resultIntent = Intent().apply {
-            putExtra(EXTRA_COLOR, color)
+            putExtra(EXTRA_COLOR, colorInt)
         }
-        Log.d(TAG, "Set color result")
         setResult(Activity.RESULT_OK, resultIntent)
+
+        finish()
     }
 
+    /**
+     * The logic to be executed on some form of disruption to color selection flow; input device
+     * change or manual abort via escape key.
+     */
     private fun onAbort() {
+        Log.d(TAG, "onAbort called.")
+        setResult(Activity.RESULT_CANCELED)
+
         finish()
     }
 }
