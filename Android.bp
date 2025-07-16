@@ -9,4 +9,8 @@ android_app {
     platform_apis: true,
     certificate: "platform",
     privileged: true,
+    static_libs: [
+        "androidx.activity_activity", // ComponentActivity
+        "hilt_android",
+    ],
 }
