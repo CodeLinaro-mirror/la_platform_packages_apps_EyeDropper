@@ -20,16 +20,15 @@ package com.android.eyedropper
  * Common interface that every EyeDropper UI mode must implement.
  */
 interface EyeDropperController {
-
     /**
      * Initialize UI components (overlay/listener) capable of 1) Color selection 2) Cancellation.
      *
-     * @param onSelectColor takes selected color as an Int and returns it to the sender of the Intent.
-     * @param onAbort ends the MainActivity and sends as an Intent that the operation was canceled.
+     * @param onSelectColor takes click coordinate and returns color to the sender of the Intent
+     * @param onAbort ends the MainActivity and signals cancellation to the sender of the Intent
      *
      *  Both (1) and (2) end in finish().
      */
-    fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit)
+    fun showUiOverlay(onSelectColor: (Int, Int) -> Unit, onAbort: () -> Unit)
 
     /**
      * Undoes showUiOverlay().

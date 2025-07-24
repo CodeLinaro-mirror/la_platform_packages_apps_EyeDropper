@@ -18,7 +18,9 @@ package com.android.eyedropper.desktop
 
 import android.content.ComponentName
 import android.content.ServiceConnection
+import android.graphics.Bitmap
 import android.os.IBinder
+import kotlinx.coroutines.Deferred
 
 /**
  * Encapsulates logic to manage connection to [DesktopControllerService] service.
@@ -31,7 +33,8 @@ import android.os.IBinder
  * @param onAbort Callback invoked if the overlay is dismissed without selection.
  */
 class DesktopServiceConnection(
-    private val onSelectColor: (Int) -> Unit,
+    private val deferredScreenshotBitmap: Deferred<Bitmap>,
+    private val onSelectColor: (Int, Int) -> Unit,
     private val onAbort: () -> Unit,
 ) : ServiceConnection {
 
@@ -41,6 +44,7 @@ class DesktopServiceConnection(
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
         desktopController = (service as DesktopControllerService.LocalBinder).getService()
+        desktopController.deferredScreenshotBitmap = deferredScreenshotBitmap
         desktopController.showUiOverlay(onSelectColor, onAbort)
         isBound = true // Set in here instead of after call b/c async
     }

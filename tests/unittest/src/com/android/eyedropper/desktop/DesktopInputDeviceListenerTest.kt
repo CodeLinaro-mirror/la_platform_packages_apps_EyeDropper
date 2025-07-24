@@ -19,6 +19,7 @@ package com.android.eyedropper.desktop
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.di.SystemServiceModule
 import com.android.eyedropper.util.InputHelper
+import com.android.eyedropper.util.ScreenCaptureHelper
 import com.android.eyedropper.util.WindowHelper
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.BindValue
@@ -56,8 +57,8 @@ class DesktopInputDeviceListenerTest {
         on { isMouse(MOUSE1_ID) } doReturn true
         on { isMouse(MOUSE2_ID) } doReturn true
     }
-    @BindValue
-    val mockWindowHelper = mock<WindowHelper>()
+    @BindValue val mockWindowHelper = mock<WindowHelper>()
+    @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
 
     @Inject lateinit var listener: DesktopInputDeviceListener
 
