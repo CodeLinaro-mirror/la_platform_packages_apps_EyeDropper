@@ -18,6 +18,7 @@ package com.android.eyedropper.desktop
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -30,6 +31,7 @@ import androidx.test.rule.ServiceTestRule
 import com.android.eyedropper.di.MainThreadHandlerModule
 import com.android.eyedropper.di.SystemServiceModule
 import com.android.eyedropper.util.InputHelper
+import com.android.eyedropper.util.ScreenCaptureHelper
 import com.android.eyedropper.util.WindowHelper
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.BindValue
@@ -37,6 +39,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.UninstallModules
 import java.util.concurrent.TimeoutException
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -67,6 +70,7 @@ class DesktopControllerServiceTest {
 
     @BindValue val mockInputHelper = mock<InputHelper> { on { isDesktopMode() } doReturn true }
     @BindValue val mockWindowHelper = mock<WindowHelper>()
+    @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
     @BindValue val mockInputDeviceListener = mock<DesktopInputDeviceListener>()
     @BindValue val mainThreadHandler = Handler(Looper.getMainLooper())
 
@@ -81,6 +85,9 @@ class DesktopControllerServiceTest {
                 Intent(context, DesktopControllerService::class.java)
             )
             service = (binder as DesktopControllerService.LocalBinder).getService()
+            // Must manually initialize the lateinit var, b/c normally init by MainActivity
+            val dummyBitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            service.deferredScreenshotBitmap = CompletableDeferred(dummyBitmap)
         } catch (e: TimeoutException) {
             throw RuntimeException("Failed to bind to DesktopController service", e)
         }
@@ -101,7 +108,7 @@ class DesktopControllerServiceTest {
 
     @Test
     fun showUiOverlay_addsViewAndRegistersListener() {
-        val onSelectColor: (Int) -> Unit = mock()
+        val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -121,7 +128,7 @@ class DesktopControllerServiceTest {
 
     @Test
     fun removeUiOverlay_removesViewAndUnregistersListener() {
-        val onSelectColor: (Int) -> Unit = mock()
+        val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             service.showUiOverlay(onSelectColor, onAbort)
@@ -139,7 +146,7 @@ class DesktopControllerServiceTest {
 
     @Test
     fun wrappedOnAbort_removesOverlayAndCallsCallback() {
-        val onSelectColor: (Int) -> Unit = mock()
+        val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {

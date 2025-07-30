@@ -19,13 +19,21 @@ package com.android.eyedropper
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import com.android.eyedropper.desktop.DesktopControllerService
 import com.android.eyedropper.desktop.DesktopServiceConnection
 import com.android.eyedropper.util.InputHelper
+import com.android.eyedropper.util.ScreenCaptureHelper
 import dagger.hilt.android.AndroidEntryPoint
 import jakarta.inject.Inject
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 private const val TAG = "MainActivity"
 private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
@@ -40,18 +48,31 @@ enum class Mode {
 @AndroidEntryPoint(ComponentActivity::class)
 class MainActivity : Hilt_MainActivity() {
     @Inject lateinit var inputHelper: InputHelper
+    @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
 
-    private lateinit var mode: Mode
+    private lateinit var deferredScreenshotBitmap: Deferred<Bitmap>
+    private lateinit var desktopConnection: DesktopServiceConnection
 
     // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
-    private val desktopConnection = DesktopServiceConnection(::sendColorResult, ::onAbort)
+    private lateinit var mode: Mode
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Launch screenshot job as early as possible
+        deferredScreenshotBitmap = lifecycleScope.async(Dispatchers.IO) {
+            Log.d(TAG, "initiating screenshot capture...")
+            screenCaptureHelper.captureScreenshotAsync()
+        }
+        desktopConnection = DesktopServiceConnection(
+            deferredScreenshotBitmap, ::sendColorAt, ::onAbort)
+    }
 
     override fun onStart() {
         super.onStart()
         if (inputHelper.isDesktopMode()) {
             mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
             // Create Desktop UI service if doesn't exist, then bind
-            val bindIntent = Intent(this, DesktopControllerService::class.java).also {intent -> }
+            val bindIntent = Intent(this, DesktopControllerService::class.java)
             bindService(bindIntent, desktopConnection, Context.BIND_AUTO_CREATE)
         } else {
             // TODO: b/399172476 - Implement TouchscreenUI
@@ -81,25 +102,25 @@ class MainActivity : Hilt_MainActivity() {
     }
 
     /**
-     * Color retrieval is implemented as a callback chain where (1) the overlay Composable
-     * retrieves the click coordinate, (2) the Service retrieves the color, and (3) this
-     * MainActivity must send it back and call finish().
-     *
-     * This function isolates (3).
+     * Callback passed to the UI. The UI layer records the click coordinate, and this function
+     * retrieves the color at the coordinate.
      */
-    private fun sendColorResult(colorInt: Int) {
-        Log.d(TAG, "sendColorResult called! sending over $colorInt")
-        val resultIntent = Intent().apply {
-            putExtra(EXTRA_COLOR, colorInt)
-        }
-        setResult(Activity.RESULT_OK, resultIntent)
+    private fun sendColorAt(x: Int, y: Int) {
+        Log.d(TAG, "sendColorAt called! sending over ($x, $y)")
+        lifecycleScope.launch {
+            val colorInt = deferredScreenshotBitmap.await().getPixel(x, y)
+            val resultIntent = Intent().apply {
+                putExtra(EXTRA_COLOR, colorInt)
+            }
+            setResult(Activity.RESULT_OK, resultIntent)
 
-        finish()
+            finish()
+        }
     }
 
     /**
-     * The logic to be executed on some form of disruption to color selection flow; input device
-     * change or manual abort via escape key.
+     * Callback passed to the UI. The logic to be executed on some form of disruption to
+     * color selection flow, input device change or manual abort via escape key.
      */
     private fun onAbort() {
         Log.d(TAG, "onAbort called.")
