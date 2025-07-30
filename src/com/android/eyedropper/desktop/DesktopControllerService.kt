@@ -21,7 +21,6 @@ import android.graphics.Bitmap
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
-import android.view.PointerIcon
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleService
@@ -43,7 +42,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 
-private const val TAG = "DesktopService" // DesktopControllerService too long
+private const val TAG = "DesktopController" // DesktopControllerService too long
 
 /**
  * Service bound to MainActivity responsible for displaying and managing the Desktop UI.
@@ -95,14 +94,10 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
         }
         // Init all but UI here to reduce showUiOverlay overhead
         selectColorView = ComposeView(this).apply {
-            // (1) Make manual lifecycle implementations available to Compose
+            // Make manual lifecycle implementations available to Compose
             setViewTreeLifecycleOwner(this@DesktopControllerService)
             setViewTreeViewModelStoreOwner(this@DesktopControllerService)
             setViewTreeSavedStateRegistryOwner(this@DesktopControllerService)
-            // (2) Make cursor transparent cheaply; ALPHA_8 is just translucency channel
-            pointerIcon = PointerIcon.create(
-                Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8), 0f, 0f
-            )
         }
     }
 
@@ -139,6 +134,7 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
                     setContent {
                         SelectColorOverlay(
                             screenshotBitmap.asImageBitmap(),
+                            inputHelper.getCursorPosition(),
                             wrappedOnSelectColor,
                             wrappedOnAbort
                         )
@@ -157,7 +153,6 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
         hasOverlayShown = false
 
         try {
-            selectColorView.pointerIcon = null // Reset to default
             windowHelper.removeView(selectColorView)
             inputHelper.unregisterInputDeviceListener(inputDeviceListener)
         } catch (e: Exception) {
