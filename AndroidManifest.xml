@@ -16,23 +16,25 @@
  -->
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-     package="com.android.eyedropper">
+    package="com.android.eyedropper">
 
     <original-package android:name="com.android.eyedropper"/>
+    <!-- Permission for service to add TYPE_APPPLICATION_OVERLAY to WindowManager. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:label="@string/app_name"
         android:name=".EyeDropperApplication">
         <activity android:name=".MainActivity"
-             android:excludeFromRecents="true"
-             android:exported="true"
+            android:excludeFromRecents="true"
+            android:exported="true"
             android:theme="@style/Theme.Transparent">
             <intent-filter android:priority="1">
                 <action android:name="android.intent.action.OPEN_EYE_DROPPER"/>
             </intent-filter>
         </activity>
         <service
-            android:name=".DesktopService"
+            android:name=".desktop.DesktopControllerService"
             android:exported="false">
         </service>
     </application>

@@ -1,16 +1,42 @@
 package {
     // See: http://go/android-license-faq
     default_applicable_licenses: ["Android-Apache-2.0"],
+    default_team: "trendy_team_arc_next",
+}
+
+android_library {
+    name: "EyeDropperLib",
+    srcs: ["src/**/*.kt"],
+    resource_dirs: ["res"],
+    platform_apis: true,
+    static_libs: [
+        "androidx.activity_activity", // ComponentActivity
+        "hilt_android",
+
+        // Jetpack Compose & runtime
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui", // ComposeView
+        "androidx.compose.ui_ui-graphics",
+        "androidx.compose.ui_ui-geometry",
+        "androidx.compose.ui_ui-unit",
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.foundation_foundation-layout",
+
+        // Lifecycle, ViewModel, SavedState for ComposeView
+        "androidx.lifecycle_lifecycle-service",
+        "androidx.lifecycle_lifecycle-common",
+        "androidx.lifecycle_lifecycle-runtime", // Provides setViewTreeLifecycleOwner
+        "androidx.lifecycle_lifecycle-viewmodel", // Provides setViewTreeViewModelStoreOwner
+        "androidx.savedstate_savedstate", // Provides setViewTreeSavedStateRegistryOwner
+    ],
 }
 
 android_app {
     name: "EyeDropper",
-    srcs: ["src/**/*.kt"],
     platform_apis: true,
     certificate: "platform",
     privileged: true,
     static_libs: [
-        "androidx.activity_activity", // ComponentActivity
-        "hilt_android",
+        "EyeDropperLib",
     ],
 }
