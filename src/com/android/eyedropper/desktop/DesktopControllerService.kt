@@ -16,29 +16,41 @@
 
 package com.android.eyedropper.desktop
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
-import androidx.compose.ui.graphics.asImageBitmap
+import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.enableSavedStateHandles
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.eyedropper.EyeDropperController
-import com.android.eyedropper.ui.SelectColorOverlay
+import com.android.eyedropper.ui.desktop.DesktopSelectColorOverlay
+import com.android.eyedropper.ui.desktop.DesktopViewModel
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.WindowHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlin.reflect.KClass
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 
@@ -59,9 +71,11 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     @Inject lateinit var inputHelper: InputHelper
     @Inject lateinit var windowHelper: WindowHelper
     @Inject lateinit var inputDeviceListener: DesktopInputDeviceListener
-
     private lateinit var selectColorView: ComposeView
+    private var abortMainActivityCallback: (() -> Unit)? = null
     private var hasOverlayShown = false
+    private lateinit var windowContext: Context
+    private lateinit var windowManager: WindowManager
 
     // ViewModelStoreOwner implementation
     private val _viewModelStore = ViewModelStore()
@@ -73,6 +87,22 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
+    private lateinit var viewModel: DesktopViewModel
+
+    /**
+     * Custom ViewModelFactory to construct [DesktopViewModel] with SavedStateHandle.
+     * Necessary because there is no built-in method to pull a ViewModel into a Service.
+     */
+    private inner class DesktopViewModelFactory : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T {
+            val savedStateHandle = extras.createSavedStateHandle()
+            return DesktopViewModel(
+                savedStateHandle,
+                this@DesktopControllerService.inputHelper
+            ) as T
+        }
+    }
+
     lateinit var deferredScreenshotBitmap: Deferred<Bitmap>
 
     // LocalBinder to communicate with Activity client, which will always run in the same process.
@@ -82,26 +112,52 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     }
 
     override fun onBind(intent: Intent): IBinder {
+        Log.d(TAG, "onBind called")
         super.onBind(intent)
         return binder
     }
 
     override fun onCreate() {
+        Log.d(TAG, "onCreate called")
         super.onCreate()
+        enableSavedStateHandles()
+
         savedStateRegistryController.run {
             performAttach() // Connect registry to the lifecycle
             performRestore(null)
         }
-        // Init all but UI here to reduce showUiOverlay overhead
-        selectColorView = ComposeView(this).apply {
-            // Make manual lifecycle implementations available to Compose
+
+        windowContext = windowHelper.getWindowContext(this)
+        windowManager = windowHelper.getWindowManager(windowContext)
+
+        selectColorView = ComposeView(windowContext).apply {
             setViewTreeLifecycleOwner(this@DesktopControllerService)
             setViewTreeViewModelStoreOwner(this@DesktopControllerService)
             setViewTreeSavedStateRegistryOwner(this@DesktopControllerService)
         }
+
+        val extras = MutableCreationExtras().apply {
+            this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@DesktopControllerService
+            this[VIEW_MODEL_STORE_OWNER_KEY] = this@DesktopControllerService
+            this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] = application
+        }
+        viewModel = ViewModelProvider(
+            viewModelStore,
+            DesktopViewModelFactory(),
+            extras,
+        )[DesktopViewModel::class.java]
+    }
+
+    // TODO: b/438271594 - Make configuration changes launch fresh screenshot
+    // This is a temporary remediation that just aborts the request on configuration change.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Log.d(TAG, "onConfigurationChanged called, newConfig: $newConfig")
+        abortMainActivityCallback?.invoke()
     }
 
     override fun onDestroy() {
+        Log.d(TAG, "onDestroy called")
         super.onDestroy()
         removeUiOverlay()
     }
@@ -110,36 +166,36 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
      * For responsiveness, force callbacks to immediately remove reticle on select/abort. Flow is:
      * <make selection> -> removeUiOverlay -> MainActivity: sendResult -> finish -> onStop/Destroy
      */
-    override fun showUiOverlay(onSelectColor: (Int, Int) -> Unit, onAbort: () -> Unit) {
+    override fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit) {
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, showUiOverlay called")
         if (hasOverlayShown) return
         hasOverlayShown = true
 
-        val wrappedOnSelectColor = { x: Int, y: Int ->
-            removeUiOverlay()
-            onSelectColor(x, y)
-        }
-        val wrappedOnAbort = {
-            removeUiOverlay()
-            onAbort()
-        }
-
-        inputDeviceListener.initialize(wrappedOnAbort)
-
         lifecycleScope.launch {
-            val screenshotBitmap = deferredScreenshotBitmap.await()
-
             try {
-                windowHelper.addFocusedTransparentOverlay(selectColorView.apply {
-                    setContent {
-                        SelectColorOverlay(
-                            screenshotBitmap.asImageBitmap(),
-                            inputHelper.getCursorPosition(),
-                            wrappedOnSelectColor,
-                            wrappedOnAbort
-                        )
-                    }
-                })
+                val screenshotBitmap = deferredScreenshotBitmap.await()
+                Log.d(
+                    TAG,
+                    "Received " +
+                        "${screenshotBitmap.width} x ${screenshotBitmap.height} screenshot"
+                )
+                val wrappedOnSelectColor = { colorInt: Int ->
+                    removeUiOverlay()
+                    onSelectColor(colorInt)
+                }
+                val wrappedOnAbort = {
+                    removeUiOverlay()
+                    onAbort()
+                }
+
+                viewModel.initialize(screenshotBitmap, wrappedOnSelectColor, wrappedOnAbort)
+                inputDeviceListener.initialize(wrappedOnAbort)
+                abortMainActivityCallback = wrappedOnAbort
+
+                selectColorView.setContent {
+                    DesktopSelectColorOverlay(viewModel)
+                }
+                windowHelper.addFocusedTransparentOverlay(windowManager, selectColorView)
                 inputHelper.registerInputDeviceListener(inputDeviceListener)
             } catch (e: Exception) {
                 Log.d(TAG, "Error adding ComposeView to WindowManager", e)
@@ -153,7 +209,7 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
         hasOverlayShown = false
 
         try {
-            windowHelper.removeView(selectColorView)
+            windowHelper.removeView(windowManager, selectColorView)
             inputHelper.unregisterInputDeviceListener(inputDeviceListener)
         } catch (e: Exception) {
             Log.d(TAG, "Error removing ComposeView from WindowManager", e)

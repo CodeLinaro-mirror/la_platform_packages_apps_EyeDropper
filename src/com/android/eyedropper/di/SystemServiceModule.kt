@@ -21,7 +21,6 @@ import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.ServiceManager
 import android.view.IWindowManager
-import android.view.WindowManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -40,18 +39,11 @@ object SystemServiceModule {
 
     @Provides
     @Singleton
-    fun provideWindowManager(@ApplicationContext context: Context): WindowManager {
-        return context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    }
-
-    @Provides
-    @Singleton
     fun provideDisplayManager(@ApplicationContext context: Context): DisplayManager {
         return context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
     }
 
     @Provides
-    @Singleton
     fun provideIWindowManager(): IWindowManager {
         return IWindowManager.Stub.asInterface(
             ServiceManager.getService(Context.WINDOW_SERVICE)

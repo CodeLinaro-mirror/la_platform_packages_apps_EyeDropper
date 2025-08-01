@@ -19,6 +19,7 @@ package com.android.eyedropper.util
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.hardware.HardwareBuffer
+import android.hardware.display.DisplayManager
 import android.view.IWindowManager
 import android.window.IScreenCaptureCallback
 import android.window.ScreenCapture
@@ -58,6 +59,7 @@ class ScreenCaptureHelperTest {
     @BindValue val mockIWindowManager = mock<IWindowManager>()
     @BindValue val mockInputHelper = mock<InputHelper>()
     @BindValue val mockWindowHelper = mock<WindowHelper>()
+    @BindValue val mockDisplayManager = mock<DisplayManager>()
 
     @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
 
