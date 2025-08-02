@@ -16,6 +16,8 @@
 
 package com.android.eyedropper.util
 
+import android.graphics.PointF
+import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.Handler
 import android.view.InputDevice
@@ -25,6 +27,7 @@ import javax.inject.Singleton
 @Singleton // Match scope of InputManager
 class InputHelper @Inject constructor(
     private val inputManager: InputManager,
+    private val displayManager: DisplayManager,
     private val mainThreadHandler: Handler,
 
 ) {
@@ -62,5 +65,19 @@ class InputHelper @Inject constructor(
 
     fun unregisterInputDeviceListener(listener: InputManager.InputDeviceListener) {
         inputManager.unregisterInputDeviceListener(listener)
+    }
+
+    /**
+     * Returns the coordinates of the cursor.
+     * Exhaustively search all displays until find one with cursor.
+     */
+    fun getCursorPosition(): PointF? {
+        displayManager.displays.forEach {
+            val pos = inputManager.getCursorPosition(it.displayId)
+            if (pos != null) {
+                return pos
+            }
+        }
+        return null
     }
 }

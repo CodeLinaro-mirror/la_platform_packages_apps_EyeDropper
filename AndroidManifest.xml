@@ -19,10 +19,12 @@
     package="com.android.eyedropper">
 
     <original-package android:name="com.android.eyedropper"/>
-    <!-- Permission for service to add TYPE_APPPLICATION_OVERLAY to WindowManager. -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Permission for service to add TYPE_SCREENSHOT overlay to WindowManager. -->
+    <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW" />
     <!-- Permission for screen capture API -->
     <uses-permission android:name="android.permission.READ_FRAME_BUFFER" />
+    <!-- Permission for InputManager#getCursorPosition -->
+    <uses-permission android:name="android.permission.INJECT_EVENTS" />
     <application
         android:label="@string/app_name"
         android:name=".EyeDropperApplication">

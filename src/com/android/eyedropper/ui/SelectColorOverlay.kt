@@ -17,6 +17,9 @@
 package com.android.eyedropper.ui
 
 import android.graphics.Bitmap
+import android.graphics.PointF
+import android.view.PointerIcon.TYPE_NULL
+import android.view.PointerIcon.getSystemIcon
 import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.Canvas
@@ -48,6 +51,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -67,43 +72,63 @@ object SelectColorOverlayTestTags {
 
 /**
  * Main color selection UI:
- *  (1) Transparent fullscreen box that bounds limits of input listeners
+ *  (1) Transparent fullscreen box that receives input events
  *  (2) Reticle graphic that follows the mouse cursor
- *  (3) Zoomed in view at cursor
+ *  (3) Zoomed in 9x9 pixel patch at cursor
+ *  (4) Default mouse cursor disappears
  *
- *  Choose Canvas b/c more performant than higher-level APIs such as Box; Canvas#drawImage is
- *  optimized for drawing chunks out of a Bitmap. Minimize number of composable nodes for Compose
- *  runtime compared to a more natural approach such as Box with two images.
+ *  Choose Canvas b/c more performant than higher-level APIs such as Box as Canvas#drawImage is
+ *  optimized for drawing chunks out of a Bitmap. This minimizes number of composable nodes for
+ *  Compose runtime compared to a more natural approach such as Box with two images.
  */
 @Composable
 fun SelectColorOverlay(
     screenshotBitmap: ImageBitmap,
+    cursorPosition: PointF?,
     onSelectColor: (Int, Int) -> Unit,
     onAbort: () -> Unit,
-    keyMoveAmountPx: Float = 1f,
 ) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+
+    val screenWidthPx = screenshotBitmap.width
+    val screenHeightPx = screenshotBitmap.height
+
+    // Helper to clamp offsets to screen size
+    fun Offset.updatePositionClamped(x: Float = this.x, y: Float = this.y): Offset {
+        return Offset(
+            x = x.coerceIn(0f, screenWidthPx.toFloat()),
+            y = y.coerceIn(0f, screenHeightPx.toFloat())
+        )
+    }
+
     val reticleDiameterDp = dimensionResource(R.dimen.reticle_size)
     val magnifiedPatchNumPx = integerResource(R.integer.magnified_patch_num_px)
+    val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px).toFloat()
+
     require(
         screenshotBitmap.width >= magnifiedPatchNumPx &&
                 screenshotBitmap.height >= magnifiedPatchNumPx
-    ) {
-        "ScreenshotBitmap must be at least ${magnifiedPatchNumPx}x$magnifiedPatchNumPx " +
+    ) { "ScreenshotBitmap must be at least ${magnifiedPatchNumPx}x$magnifiedPatchNumPx " +
                 "to draw the reticle, " +
-                "but received ${screenshotBitmap.width}x${screenshotBitmap.height}"
-    }
-    val reticleBitmap: ImageBitmap = drawableToBitmap(R.drawable.reticle)
-    val reticleSizePx = with(LocalDensity.current) { reticleDiameterDp.toPx() / 2 }
+                "but received ${screenshotBitmap.width}x${screenshotBitmap.height}" }
 
-    var pointerPos: Offset by remember { mutableStateOf(Offset(0f, 0f)) }
+    val reticleBitmap: ImageBitmap = drawableToBitmap(R.drawable.reticle)
+    val reticleSizePx = with(density) { reticleDiameterDp.toPx() }
+    // Place reticle at center if cursor doesn't exist (theoretically impossible)
+    val initialPosition = cursorPosition
+        ?: PointF(screenWidthPx / 2 - reticleSizePx / 2, screenHeightPx / 2 - reticleSizePx / 2)
+
+    var pointerPos: Offset by remember {
+        mutableStateOf(Offset(initialPosition.x, initialPosition.y).updatePositionClamped())
+    }
     val focusRequester: FocusRequester = remember { FocusRequester() }
-    // Flag to guard against rendering reticle prior to mouse movement.
-    // without this, the user will see the reticle momentarily appear at (0, 0) before movement
-    var initFlag by remember { mutableStateOf(false) }
+    val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
 
     // (1) The fullscreen container representing the region that receives input
     Canvas(
         modifier = Modifier
+            .pointerHoverIcon(transparentCursor)
             .fillMaxSize()
             .background(Color.Transparent)
             .testTag(SelectColorOverlayTestTags.SELECTION_WINDOW)
@@ -113,14 +138,9 @@ fun SelectColorOverlay(
                     while (true) {
                         val event = awaitPointerEvent()
                         val newPos = event.changes.first().position
-                        if (!initFlag) {
-                            initFlag = true
-                            pointerPos = newPos
-                        } else {
-                            when (event.type) {
-                                PointerEventType.Move -> {
-                                    pointerPos = newPos
-                                }
+                        when (event.type) {
+                            PointerEventType.Move -> {
+                                pointerPos = pointerPos.updatePositionClamped(newPos.x, newPos.y)
                             }
                         }
                     }
@@ -163,19 +183,23 @@ fun SelectColorOverlay(
                         }
                         when (keyEvent.key) {
                             Key.DirectionUp -> {
-                                pointerPos = pointerPos.copy(y = currY - moveAmountPx)
+                                pointerPos = pointerPos.updatePositionClamped(
+                                    y = currY - moveAmountPx)
                                 handled = true
                             }
                             Key.DirectionDown -> {
-                                pointerPos = pointerPos.copy(y = currY + moveAmountPx)
+                                pointerPos = pointerPos.updatePositionClamped(
+                                    y = currY + moveAmountPx)
                                 handled = true
                             }
                             Key.DirectionLeft -> {
-                                pointerPos = pointerPos.copy(x = currX - moveAmountPx)
+                                pointerPos = pointerPos.updatePositionClamped(
+                                    x = currX - moveAmountPx)
                                 handled = true
                             }
                             Key.DirectionRight -> {
-                                pointerPos = pointerPos.copy(x = currX + moveAmountPx)
+                                pointerPos = pointerPos.updatePositionClamped(
+                                    x = currX + moveAmountPx)
                                 handled = true
                             }
                         }
@@ -187,16 +211,12 @@ fun SelectColorOverlay(
             .focusable()
     ) {
         // (2) The actual reticle graphic + magnified view that observe the cursor position
-        if (initFlag) {
-            drawMagnifyReticle(
-                screenshotBitmap,
-                reticleBitmap,
-                reticleSizePx,
-                magnifiedPatchNumPx
-            ) {
-                pointerPos
-            }
-        }
+        drawMagnifyReticle(
+            screenshotBitmap,
+            reticleBitmap,
+            reticleSizePx,
+            magnifiedPatchNumPx
+        ) { pointerPos }
     }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -211,8 +231,10 @@ fun DrawScope.drawMagnifyReticle(
     mousePositionProvider: () -> Offset
 ) {
     val positionPx = mousePositionProvider()
+
+    // (1) Specify and sample 9x9 pixel patch from screenshot bitmap to create magnification effect
     val magnifiedPatchRadiusPx = magnifiedPatchNumPx / 2.0f
-    // (1) Bound selection window
+    // Ensure patch is in bounds
     val clampedX = positionPx.x.coerceIn(
         magnifiedPatchRadiusPx,
         screenshotBitmap.width - magnifiedPatchRadiusPx
@@ -225,31 +247,32 @@ fun DrawScope.drawMagnifyReticle(
         (clampedX - magnifiedPatchRadiusPx).roundToInt(),
         (clampedY - magnifiedPatchRadiusPx).roundToInt()
     )
-
     val patchSizePx = IntSize(magnifiedPatchNumPx, magnifiedPatchNumPx)
-    val dstSize = IntSize(canvasSizePx.roundToInt(), canvasSizePx.roundToInt())
-    val dstTopLeft = IntOffset(
+
+    // (2) Specify the offset location to place the patch at
+    val destinationSize = IntSize(canvasSizePx.roundToInt(), canvasSizePx.roundToInt())
+    val destinationTopLeft = IntOffset(
         x = (positionPx.x - canvasSizePx / 2f).roundToInt(),
         y = (positionPx.y - canvasSizePx / 2f).roundToInt(),
     )
-    // (2) Clip magnified patch and reticle to circle shape
+    // (3) Draw magnified patch + reticle and clip it to circle shape
     clipPath(Path().apply {
         addOval(Rect(positionPx, canvasSizePx / 2f))
     }) {
-        // (a) Magnified patch
+        // (a) Magnified 9x9 patch
         drawImage(
             image = screenshotBitmap,
             srcOffset = clampedPositionPx,
             srcSize = patchSizePx, // 9x9 grid
-            dstOffset = dstTopLeft,
-            dstSize = dstSize,
+            dstOffset = destinationTopLeft,
+            dstSize = destinationSize,
             filterQuality = FilterQuality.None // Prevent blur
         )
-        // (b) Reticle
+        // (b) Reticle overlay displayed over patch
         drawImage(
             image = reticleBitmap,
-            dstOffset = dstTopLeft,
-            dstSize = dstSize
+            dstOffset = destinationTopLeft,
+            dstSize = destinationSize
         )
     }
 }

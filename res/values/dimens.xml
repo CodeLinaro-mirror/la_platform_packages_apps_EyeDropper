@@ -16,6 +16,6 @@
   -->
 <resources>
 
-    <dimen name="reticle_size">200dp</dimen>
+    <dimen name="reticle_size">100dp</dimen>
 
 </resources>

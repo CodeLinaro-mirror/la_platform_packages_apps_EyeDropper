@@ -27,7 +27,7 @@ import javax.inject.Singleton
 class WindowHelper @Inject constructor(
     private val windowManager: WindowManager,
 ) {
-    fun getFocusedTransparentOverlayLayoutParams(): WindowManager.LayoutParams {
+    private fun getFocusedTransparentOverlayLayoutParams(): WindowManager.LayoutParams {
         val layoutFlags =
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or // Ignore parent constraints
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
@@ -36,7 +36,7 @@ class WindowHelper @Inject constructor(
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, // Span entire width
             WindowManager.LayoutParams.MATCH_PARENT, // Span entire height
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, // Display over activities
+            WindowManager.LayoutParams.TYPE_SCREENSHOT, // Highest Z-order to emulate pointer
             layoutFlags,
             PixelFormat.TRANSLUCENT // Make window background transparent
         ).apply {
