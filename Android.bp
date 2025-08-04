@@ -11,6 +11,7 @@ android_library {
     platform_apis: true,
     static_libs: [
         "androidx.activity_activity", // ComponentActivity
+        "androidx.appcompat_appcompat", // AppCompatResources
         "hilt_android",
 
         // Jetpack Compose & runtime

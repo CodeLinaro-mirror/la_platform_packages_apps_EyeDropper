@@ -18,15 +18,16 @@ package com.android.eyedropper.desktop
 
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
 import android.view.PointerIcon
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
@@ -39,8 +40,10 @@ import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.WindowHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.launch
 
-private const val TAG = "DesktopControllerService"
+private const val TAG = "DesktopService" // DesktopControllerService too long
 
 /**
  * Service bound to MainActivity responsible for displaying and managing the Desktop UI.
@@ -70,6 +73,8 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
+
+    lateinit var deferredScreenshotBitmap: Deferred<Bitmap>
 
     // LocalBinder to communicate with Activity client, which will always run in the same process.
     private val binder = LocalBinder()
@@ -110,14 +115,14 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
      * For responsiveness, force callbacks to immediately remove reticle on select/abort. Flow is:
      * <make selection> -> removeUiOverlay -> MainActivity: sendResult -> finish -> onStop/Destroy
      */
-    override fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit) {
+    override fun showUiOverlay(onSelectColor: (Int, Int) -> Unit, onAbort: () -> Unit) {
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, showUiOverlay called")
         if (hasOverlayShown) return
         hasOverlayShown = true
 
         val wrappedOnSelectColor = { x: Int, y: Int ->
             removeUiOverlay()
-            onSelectColor(getColorAt(x, y))
+            onSelectColor(x, y)
         }
         val wrappedOnAbort = {
             removeUiOverlay()
@@ -126,16 +131,23 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
 
         inputDeviceListener.initialize(wrappedOnAbort)
 
-        try {
-            windowHelper.addFocusedTransparentOverlay(selectColorView.apply {
-                setContent {
-                    // TODO: b/429263139 - Implement magnified view, which is dependent on screenshot
-                    SelectColorOverlay(wrappedOnSelectColor, wrappedOnAbort)
-                }
-            })
-            inputHelper.registerInputDeviceListener(inputDeviceListener)
-        } catch (e: Exception) {
-            Log.d(TAG, "Error adding ComposeView to WindowManager", e)
+        lifecycleScope.launch {
+            val screenshotBitmap = deferredScreenshotBitmap.await()
+
+            try {
+                windowHelper.addFocusedTransparentOverlay(selectColorView.apply {
+                    setContent {
+                        SelectColorOverlay(
+                            screenshotBitmap.asImageBitmap(),
+                            wrappedOnSelectColor,
+                            wrappedOnAbort
+                        )
+                    }
+                })
+                inputHelper.registerInputDeviceListener(inputDeviceListener)
+            } catch (e: Exception) {
+                Log.d(TAG, "Error adding ComposeView to WindowManager", e)
+            }
         }
     }
 
@@ -151,20 +163,5 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
         } catch (e: Exception) {
             Log.d(TAG, "Error removing ComposeView from WindowManager", e)
         }
-    }
-
-    /**
-     * Color retrieval is implemented as a callback chain where (1) the overlay Composable
-     * retrieves the click coordinate, (2) the Service retrieves the color, and (3) this
-     * MainActivity must send it back and call finish().
-     *
-     * This function isolates (2).
-     */
-    private fun getColorAt(x: Int, y: Int): Int {
-        // TODO: b/429263139 - Take screenshot and retrieve actual pixel in background thread
-        Log.d(TAG, "getColorAt called! sending over ($x, $y)")
-        val randomBlue: Int = Color.rgb(0, 0, (1..255).random())
-        val colorInt = randomBlue
-        return colorInt
     }
 }
