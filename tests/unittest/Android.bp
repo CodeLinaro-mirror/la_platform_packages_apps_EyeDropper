@@ -6,7 +6,6 @@ package {
 android_test {
     name: "EyeDropperUnitTests",
     srcs: [
-        "**/*.java",
         "**/*.kt",
     ],
     static_libs: [
@@ -24,6 +23,7 @@ android_test {
         "androidx.compose.ui_ui-test",
         "androidx.compose.ui_ui-test-junit4",
 
+        "kotlin-test", // assertFailsWith
         "truth",
         "mockito-kotlin2",
         "mockito-target-extended-minus-junit4",

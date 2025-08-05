@@ -17,11 +17,13 @@
 package com.android.eyedropper.desktop
 
 import android.content.ComponentName
+import android.graphics.Bitmap
 import android.os.IBinder
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import kotlinx.coroutines.Deferred
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +46,7 @@ class DesktopServiceConnectionTest {
 
     private lateinit var serviceConnection: DesktopServiceConnection
 
-    private val mockOnSelectColor = mock<((Int) -> Unit)>()
+    private val mockOnSelectColor = mock<((Int, Int) -> Unit)>()
     private val mockOnAbort = mock<(() -> Unit)>()
 
     private val mockDesktopController = mock<DesktopControllerService>()
@@ -52,13 +54,15 @@ class DesktopServiceConnectionTest {
         on { getService() } doReturn mockDesktopController
     }
     private val mockIBinder: IBinder = mockBinder
+    private val mockDeferredBitmap = mock<Deferred<Bitmap>>()
 
     private val componentName = ComponentName("com.android.eyedropper.desktop", "DesktopController")
 
     @Before
     fun setUp() {
         hiltRule.inject()
-        serviceConnection = DesktopServiceConnection(mockOnSelectColor, mockOnAbort)
+        serviceConnection = DesktopServiceConnection(
+            mockDeferredBitmap, mockOnSelectColor, mockOnAbort)
     }
 
     @Test

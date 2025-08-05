@@ -19,7 +19,6 @@ package com.android.eyedropper.util
 import android.hardware.input.InputManager
 import android.os.Handler
 import android.view.InputDevice
-import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.di.MainThreadHandlerModule
 import com.android.eyedropper.di.SystemServiceModule
@@ -55,11 +54,12 @@ class InputHelperTest {
         createMockDevice(VIRTUAL_MOUSE_ID, isMouse = true, isVirtual = true)
     private val mockOtherDevice = createMockDevice(OTHER_DEVICE_ID)
 
-    @Inject lateinit var inputHelper: InputHelper
-
     @BindValue val mockInputManager = mock<InputManager>()
-    @BindValue val mockWindowManager = mock<WindowManager>()
+    @BindValue val mockWindowHelper = mock<WindowHelper>()
+    @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
     @BindValue val mainThreadHandler = mock<Handler>()
+
+    @Inject lateinit var inputHelper: InputHelper
 
     @Before
     fun setup() {
