@@ -17,6 +17,7 @@
 package com.android.eyedropper.di
 
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.ServiceManager
 import android.view.IWindowManager
@@ -41,6 +42,12 @@ object SystemServiceModule {
     @Singleton
     fun provideWindowManager(@ApplicationContext context: Context): WindowManager {
         return context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    }
+
+    @Provides
+    @Singleton
+    fun provideDisplayManager(@ApplicationContext context: Context): DisplayManager {
+        return context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
     }
 
     @Provides

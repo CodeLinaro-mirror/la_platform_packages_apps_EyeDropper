@@ -17,6 +17,7 @@
 package com.android.eyedropper.ui
 
 import android.graphics.Bitmap
+import android.graphics.PointF
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -49,13 +50,14 @@ class SelectColorOverlayTest {
 
     private val bitmap: ImageBitmap =
         Bitmap.createBitmap(10, 10, Bitmap.Config.ALPHA_8).asImageBitmap()
+    private val initialPosition = PointF(0f, 0f)
 
     @Test
     fun selectionWindow_onLaunch_takesFocus() {
         val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         composeTestRule.setContent {
-            SelectColorOverlay(bitmap, onSelectColor, onAbort)
+            SelectColorOverlay(bitmap, initialPosition, onSelectColor, onAbort)
         }
         composeTestRule.onNodeWithTag(SelectColorOverlayTestTags.SELECTION_WINDOW)
             .assertExists()
@@ -72,7 +74,7 @@ class SelectColorOverlayTest {
         val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         composeTestRule.setContent {
-            SelectColorOverlay(bitmap, onSelectColor, onAbort)
+            SelectColorOverlay(bitmap, initialPosition, onSelectColor, onAbort)
         }
 
         composeTestRule.onNodeWithTag(SelectColorOverlayTestTags.SELECTION_WINDOW)
@@ -87,7 +89,7 @@ class SelectColorOverlayTest {
         val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         composeTestRule.setContent {
-            SelectColorOverlay(bitmap, onSelectColor, onAbort)
+            SelectColorOverlay(bitmap, initialPosition, onSelectColor, onAbort)
         }
 
         composeTestRule.onNodeWithTag(SelectColorOverlayTestTags.SELECTION_WINDOW)
@@ -103,7 +105,7 @@ class SelectColorOverlayTest {
         val onSelectColor: (Int, Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         composeTestRule.setContent {
-            SelectColorOverlay(bitmap, onSelectColor, onAbort)
+            SelectColorOverlay(bitmap, initialPosition, onSelectColor, onAbort)
         }
 
         composeTestRule.onNodeWithTag(SelectColorOverlayTestTags.SELECTION_WINDOW)
