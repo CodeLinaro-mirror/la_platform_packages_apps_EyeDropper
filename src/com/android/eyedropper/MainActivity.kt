@@ -18,6 +18,7 @@ package com.android.eyedropper
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -48,8 +49,7 @@ enum class Mode {
 class MainActivity : Hilt_MainActivity() {
     @Inject lateinit var inputHelper: InputHelper
     @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
-
-    private lateinit var deferredScreenshotBitmap: Deferred<Bitmap>
+    @Inject lateinit var displayManager: DisplayManager
     private var desktopConnection: DesktopServiceConnection? = null
 
     // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
@@ -75,12 +75,14 @@ class MainActivity : Hilt_MainActivity() {
             mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
             // Create Desktop UI service if doesn't exist, then bind
             // Launch screenshot job as early as possible
-            deferredScreenshotBitmap = lifecycleScope.async(Dispatchers.IO) {
-                Log.d(TAG, "initiating screenshot capture...")
-                screenCaptureHelper.captureScreenshotAsync()
+            val displayIds = displayManager.displays.map { it.displayId }
+            val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>> = displayIds.associateWith {
+                lifecycleScope.async(Dispatchers.IO) {
+                    screenCaptureHelper.captureScreenshotAsync(it)
+                }
             }
             desktopConnection = DesktopServiceConnection(
-                deferredScreenshotBitmap, ::sendColor, ::onAbort
+                deferredScreenshotsMap, ::sendColor, ::onAbort
             )
         } else {
             mode = Mode.TOUCHSCREEN

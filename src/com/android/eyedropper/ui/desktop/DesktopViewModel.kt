@@ -17,11 +17,11 @@
 package com.android.eyedropper.ui.desktop
 
 import android.graphics.Bitmap
-import android.graphics.PointF
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.SavedStateHandle
 import com.android.eyedropper.ui.BaseEyeDropperViewModel
-import com.android.eyedropper.util.InputHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 // TODO: b/353144000 - Implement with Hilt
 /**
@@ -29,26 +29,38 @@ import com.android.eyedropper.util.InputHelper
  *
  * On initialization, we initialize the reticle to the current cursor position to provide a
  * seamless launch.
+ *
+ * This ViewModel supports multi-display, and is instantiated per display,
  */
 class DesktopViewModel(
     savedStateHandle: SavedStateHandle,
-    private val inputHelper: InputHelper
 ) : BaseEyeDropperViewModel(savedStateHandle) {
+    /**
+     * The display with the cursor will display its reticle. Correctness is guaranteed by the fact
+     * that there can only be one pointer.
+     */
+    private var _hasCursor = MutableStateFlow(false)
+    val hasCursor = _hasCursor.asStateFlow()
 
     /**
      * Initialize at current cursor position, or center of screen (hypothetically impossible)
      */
-    override fun initialize(
+    fun initialize(
         bitmap: Bitmap,
+        cursorPosition: Offset?, // If null, then this display doesn't have the cursor
         onColorSelected: (Int) -> Unit,
-        onSelectionCanceled: () -> Unit
+        onSelectionCanceled: () -> Unit,
     ) {
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
 
-        val initialPosition = inputHelper.getCursorPosition()
-            ?: PointF(bitmap.width / 2f, bitmap.height / 2f)
+        val initialPosition = cursorPosition ?: Offset.Zero
         updateBitmapPointerPosition(
             Offset(initialPosition.x, initialPosition.y)
         )
+        updateHasCursor(cursorPosition != null)
+    }
+
+    fun updateHasCursor(hasCursor: Boolean) {
+        _hasCursor.value = hasCursor
     }
 }

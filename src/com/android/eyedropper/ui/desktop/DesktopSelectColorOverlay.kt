@@ -52,14 +52,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
 import com.android.eyedropper.ui.utils.ComposableDrawableLoader.drawableToBitmap
 import kotlin.math.roundToInt
+
+const val TAG = "DesktopOverlay"
 
 object DesktopOverlayTestTags {
     const val SELECTION_WINDOW = "selection_window"
@@ -78,6 +78,10 @@ object DesktopOverlayTestTags {
  *  Chose Canvas b/c more performant than higher-level APIs such as Box, as Canvas#drawImage is
  *  optimized for drawing chunks out of a Bitmap. This minimizes the number of composable nodes for
  *  Compose runtime to manage (compared to a more natural approach such as Box with two images).
+ *
+ *  This UI supports multi-display and will be instantiated for each display. Each
+ *  DesktopSelectColorOverlay has no knowledge of one another. It's only responsible for listening
+ *  for inputs and displaying the reticle if the cursor enters.
  */
 @Composable
 fun DesktopSelectColorOverlay(viewModel: DesktopViewModel) {
@@ -86,6 +90,8 @@ fun DesktopSelectColorOverlay(viewModel: DesktopViewModel) {
 
     val bitmapPointerPosition by viewModel.bitmapPointerPosition.collectAsStateWithLifecycle()
     val screenshotBitmap by viewModel.imageBitmap.collectAsStateWithLifecycle()
+    val hasCursor by viewModel.hasCursor.collectAsStateWithLifecycle()
+
     // Recompose until resources are available
     val imageBitmap: ImageBitmap = screenshotBitmap ?: return
 
@@ -113,7 +119,6 @@ fun DesktopSelectColorOverlay(viewModel: DesktopViewModel) {
             .fillMaxSize()
             .background(Color.Transparent)
             .testTag(DesktopOverlayTestTags.SELECTION_WINDOW)
-            .semantics { contentDescription = DesktopOverlayTestTags.SELECTION_WINDOW }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -122,6 +127,12 @@ fun DesktopSelectColorOverlay(viewModel: DesktopViewModel) {
                         when (event.type) {
                             PointerEventType.Move -> {
                                 viewModel.updateBitmapPointerPosition(newPos)
+                            }
+                            PointerEventType.Enter -> {
+                                viewModel.updateHasCursor(true)
+                            }
+                            PointerEventType.Exit -> {
+                                viewModel.updateHasCursor(false)
                             }
                         }
                     }
@@ -188,12 +199,14 @@ fun DesktopSelectColorOverlay(viewModel: DesktopViewModel) {
             .focusable()
     ) {
         // (2) The actual reticle graphic + magnified view that observe the cursor position
-        drawMagnifyReticle(
-            imageBitmap,
-            reticleBitmap,
-            reticleSizePx,
-            magnifiedPatchNumPx
-        ) { bitmapPointerPosition }
+        if (hasCursor) {
+            drawMagnifyReticle(
+                imageBitmap,
+                reticleBitmap,
+                reticleSizePx,
+                magnifiedPatchNumPx
+            ) { bitmapPointerPosition }
+        }
     }
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()

@@ -59,9 +59,11 @@ class DesktopSelectColorOverlayTest {
     private val testImageBitmap = testBitmap.asImageBitmap()
     private val imageBitmapStateFlow = MutableStateFlow(testImageBitmap)
     private val pointerPositionStateFlow = MutableStateFlow(Offset(10f, 10f))
+    private val hasCursor = MutableStateFlow(true)
     private val mockViewModel = mock<DesktopViewModel> {
         on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
         on { bitmapPointerPosition } doReturn pointerPositionStateFlow.asStateFlow()
+        on { hasCursor } doReturn hasCursor.asStateFlow()
         on { sendColorResult } doReturn mockSendColorResult
         on { sendAbortResult } doReturn mockSendAbortResult
     }
@@ -77,11 +79,14 @@ class DesktopSelectColorOverlayTest {
         )
     }
 
+    // For unknown reasons, .assertIsFocused() fails if .clickable() is swapped for detectTapGestures
     @Test
     fun selectionWindow_onLaunch_takesFocus() {
         composeTestRule.setContent {
             DesktopSelectColorOverlay(mockViewModel)
         }
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithTag(DesktopOverlayTestTags.SELECTION_WINDOW)
             .assertExists()
 
@@ -117,7 +122,7 @@ class DesktopSelectColorOverlayTest {
         verify(mockViewModel.sendColorResult)?.invoke()
     }
 
-    // Note that mocking alone cannot test of ESC removes view.
+    // Note that mocking alone cannot test if ESC removes view.
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun selectionWindow_onEsc_aborts() {

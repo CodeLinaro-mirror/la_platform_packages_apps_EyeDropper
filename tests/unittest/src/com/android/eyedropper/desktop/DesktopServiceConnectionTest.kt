@@ -54,7 +54,7 @@ class DesktopServiceConnectionTest {
         on { getService() } doReturn mockDesktopController
     }
     private val mockIBinder: IBinder = mockBinder
-    private val mockDeferredBitmap = mock<Deferred<Bitmap>>()
+    private val mockDeferredScreenshotsMap = mock<Map<Int, Deferred<Bitmap>>>()
 
     private val componentName = ComponentName("com.android.eyedropper.desktop", "DesktopController")
 
@@ -62,7 +62,7 @@ class DesktopServiceConnectionTest {
     fun setUp() {
         hiltRule.inject()
         serviceConnection = DesktopServiceConnection(
-            mockDeferredBitmap, mockOnSelectColor, mockOnAbort)
+            mockDeferredScreenshotsMap, mockOnSelectColor, mockOnAbort)
     }
 
     @Test
