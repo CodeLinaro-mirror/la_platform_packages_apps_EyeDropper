@@ -24,7 +24,7 @@ import android.view.Display
 import android.view.IWindowManager
 import android.window.IScreenCaptureCallback
 import android.window.ScreenCapture
-import jakarta.inject.Inject
+import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -32,9 +32,8 @@ import kotlinx.coroutines.withTimeout
 private const val TAG = "ScreenCaptureHelper"
 
 class ScreenCaptureHelper @Inject constructor(
-    private val iWindowManager: IWindowManager
+    private val iWindowManager: IWindowManager,
 ) {
-
     /**
      * Most settings are default, but set to be explicit.
      */
@@ -45,6 +44,7 @@ class ScreenCaptureHelper @Inject constructor(
                 ScreenCapture.ScreenCaptureParams.PROTECTED_CONTENT_POLICY_REDACT
             )
             .setPixelFormat(HardwareBuffer.RGBA_8888)
+            .setUseDisplayInstallationOrientation(false)
             .setPreserveDisplayColors(false)
             .setCaptureMode(ScreenCapture.ScreenCaptureParams.CAPTURE_MODE_NONE)
             .setIncludeSystemOverlays(true)
@@ -64,6 +64,12 @@ class ScreenCaptureHelper @Inject constructor(
                 val hardwareBitmap = Bitmap.wrapHardwareBuffer(
                     result.hardwareBuffer, result.colorSpace)
                     ?: throw IllegalStateException("Bitmap.wrapHardwareBuffer returned null")
+                Log.d(
+                    TAG,
+                    "Capture Success - HardwareBuffer: " +
+                            "${result.hardwareBuffer.width}x${result.hardwareBuffer.height}"
+                )
+
                 // Can only getPixel() on software bitmap
                 val softwareBitmap = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
                     ?: throw IllegalStateException(

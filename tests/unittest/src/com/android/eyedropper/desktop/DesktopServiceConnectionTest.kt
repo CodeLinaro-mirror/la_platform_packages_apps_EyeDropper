@@ -46,7 +46,7 @@ class DesktopServiceConnectionTest {
 
     private lateinit var serviceConnection: DesktopServiceConnection
 
-    private val mockOnSelectColor = mock<((Int, Int) -> Unit)>()
+    private val mockOnSelectColor = mock<((Int) -> Unit)>()
     private val mockOnAbort = mock<(() -> Unit)>()
 
     private val mockDesktopController = mock<DesktopControllerService>()

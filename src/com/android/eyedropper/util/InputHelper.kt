@@ -29,7 +29,6 @@ class InputHelper @Inject constructor(
     private val inputManager: InputManager,
     private val displayManager: DisplayManager,
     private val mainThreadHandler: Handler,
-
 ) {
     fun getInputDeviceIds(): IntArray {
         return inputManager.inputDeviceIds

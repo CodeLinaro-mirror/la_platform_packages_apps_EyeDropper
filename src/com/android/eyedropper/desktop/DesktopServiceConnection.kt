@@ -20,6 +20,7 @@ import android.content.ComponentName
 import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.os.IBinder
+import android.util.Log
 import kotlinx.coroutines.Deferred
 
 /**
@@ -34,7 +35,7 @@ import kotlinx.coroutines.Deferred
  */
 class DesktopServiceConnection(
     private val deferredScreenshotBitmap: Deferred<Bitmap>,
-    private val onSelectColor: (Int, Int) -> Unit,
+    private val onSelectColor: (Int) -> Unit,
     private val onAbort: () -> Unit,
 ) : ServiceConnection {
 
@@ -43,6 +44,7 @@ class DesktopServiceConnection(
     var isBound: Boolean = false
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
+        Log.d("DesktopConnection", "onServiceConnected called")
         desktopController = (service as DesktopControllerService.LocalBinder).getService()
         desktopController.deferredScreenshotBitmap = deferredScreenshotBitmap
         desktopController.showUiOverlay(onSelectColor, onAbort)
