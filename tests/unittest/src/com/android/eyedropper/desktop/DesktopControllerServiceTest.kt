@@ -24,6 +24,7 @@ import android.os.Looper
 import android.view.Display
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -70,7 +71,12 @@ class DesktopControllerServiceTest {
     // Will be incorrectly attached to Activity by default if not empty
     @get:Rule(order = 2) val composeTestRule = createEmptyComposeRule()
 
-    @BindValue val mockInputHelper = mock<InputHelper> { on { isDesktopMode() } doReturn true }
+    private val displayId = Display.DEFAULT_DISPLAY
+
+    @BindValue val mockInputHelper = mock<InputHelper> {
+        on { isDesktopMode() } doReturn true
+        on { getCursorPosition(any()) } doReturn Pair(displayId, Offset(10f, 10f))
+    }
     @BindValue val mockWindowHelper = mock<WindowHelper>()
     @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
     @BindValue val mockInputDeviceListener = mock<DesktopInputDeviceListener>()
@@ -84,12 +90,12 @@ class DesktopControllerServiceTest {
         hiltRule.inject()
         val mockDisplay = context.getSystemService(
             DisplayManager::class.java
-        ).getDisplay(Display.DEFAULT_DISPLAY)
+        ).getDisplay(displayId)
         val mockWindowContext = context.createDisplayContext(mockDisplay)
-            .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+            .createWindowContext(WindowManager.LayoutParams.TYPE_SCREENSHOT, null)
         val mockWindowManager = mockWindowContext.getSystemService(WindowManager::class.java)
         mockWindowHelper.stub {
-            on { getWindowContext(any()) } doReturn mockWindowContext
+            on { getWindowContext(any(), any()) } doReturn mockWindowContext
             on { getWindowManager(any()) } doReturn mockWindowManager
         }
         try {
@@ -98,8 +104,9 @@ class DesktopControllerServiceTest {
             )
             service = (binder as DesktopControllerService.LocalBinder).getService()
             // Must manually initialize the lateinit var, b/c normally init by MainActivity
-            val dummyBitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-            service.deferredScreenshotBitmap = CompletableDeferred(dummyBitmap)
+            val dummyDeferredBitmap =
+                CompletableDeferred(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+            service.displayIdToDeferredScreenshotMap = mapOf(Pair(displayId, dummyDeferredBitmap))
         } catch (e: TimeoutException) {
             throw RuntimeException("Failed to bind to DesktopController service", e)
         }

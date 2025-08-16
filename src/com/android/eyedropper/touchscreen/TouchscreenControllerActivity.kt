@@ -20,6 +20,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -39,6 +40,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 private const val TAG = "TouchscreenController" // TouchscreenControllerActivity too long
+
+// TODO: b/435295269 - Hardcoding as single display for now until touchscreen multi-display done
+private const val DISPLAY_ID = Display.DEFAULT_DISPLAY
 
 @AndroidEntryPoint(ComponentActivity::class)
 class TouchscreenControllerActivity : Hilt_TouchscreenControllerActivity(), EyeDropperController {
@@ -60,7 +64,7 @@ class TouchscreenControllerActivity : Hilt_TouchscreenControllerActivity(), EyeD
             if (viewModel.androidBitmap == null ) {
                 Log.d(TAG, "Viewmodel has no bitmap, capturing screenshot....")
                 deferredScreenshotBitmap = lifecycleScope.async(Dispatchers.IO) {
-                    screenCaptureHelper.captureScreenshotAsync()
+                    screenCaptureHelper.captureScreenshotAsync(DISPLAY_ID)
                 }
                 viewModel.initialize(
                     deferredScreenshotBitmap.await(),
@@ -71,7 +75,7 @@ class TouchscreenControllerActivity : Hilt_TouchscreenControllerActivity(), EyeD
                 Log.d(
                     TAG,
                     "Viewmodel already has bitmap, " +
-                        "but need to reset callbacks for new activity instance"
+                            "but need to reset callbacks for new activity instance"
                 )
                 viewModel.initialize(
                     viewModel.androidBitmap!!,

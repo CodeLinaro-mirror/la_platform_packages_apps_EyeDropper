@@ -19,7 +19,6 @@ package com.android.eyedropper.util
 import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
-import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -58,15 +57,15 @@ class WindowHelper @Inject constructor(
         windowManager.removeView(view)
     }
 
-    fun getWindowContext(context: Context): Context {
-        val defaultDisplay = displayManager.getDisplay(Display.DEFAULT_DISPLAY)
+    fun getWindowContext(context: Context, displayId: Int): Context {
+        val defaultDisplay = displayManager.getDisplay(displayId)
+            ?: throw IllegalArgumentException("Display $displayId not found")
         val displayContext = context.createDisplayContext(defaultDisplay)
 
         return displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_SCREENSHOT, null)
     }
 
-    fun getWindowManager(context: Context): WindowManager {
-        val windowContext = getWindowContext(context)
-        return windowContext.getSystemService(WindowManager::class.java)
+    fun getWindowManager(displayContext: Context): WindowManager {
+        return displayContext.getSystemService(WindowManager::class.java)
     }
 }

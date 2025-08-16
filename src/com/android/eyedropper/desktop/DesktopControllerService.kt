@@ -16,14 +16,15 @@
 
 package com.android.eyedropper.desktop
 
-import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
 import android.view.WindowManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
@@ -53,14 +54,23 @@ import javax.inject.Inject
 import kotlin.reflect.KClass
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
-
 private const val TAG = "DesktopController" // DesktopControllerService too long
 
+// Bundle UI resources needed per display
+private data class DisplayComponents(
+    val windowManager: WindowManager,
+    val selectColorView: ComposeView,
+    val viewModel: DesktopViewModel
+)
+
 /**
- * Service bound to MainActivity responsible for displaying and managing the Desktop UI.
+ * Service bound to by [MainActivity] responsible for displaying and managing the Desktop UI.
  *
- * We must extend LifecycleService because Compose runtime must attach to a proper system
+ * Extends `LifecycleService` because the Compose runtime must attach to a proper system
  * managed LifecycleOwner. Unlike Activities/Fragments, we must manually do this for a service.
+ *
+ * This service implements multi-display. This is achieved by managing per-display WindowContext,
+ * WindowManager, and DesktopViewModel resources. No display knows about any other display.
  */
 @AndroidEntryPoint(LifecycleService::class)
 class DesktopControllerService : Hilt_DesktopControllerService(),
@@ -71,23 +81,28 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     @Inject lateinit var inputHelper: InputHelper
     @Inject lateinit var windowHelper: WindowHelper
     @Inject lateinit var inputDeviceListener: DesktopInputDeviceListener
-    private lateinit var selectColorView: ComposeView
-    private var abortMainActivityCallback: (() -> Unit)? = null
-    private var hasOverlayShown = false
-    private lateinit var windowContext: Context
-    private lateinit var windowManager: WindowManager
+    @Inject lateinit var displayListener: DesktopDisplayListener
+    @Inject lateinit var displayManager: DisplayManager
 
-    // ViewModelStoreOwner implementation
+    private var abortMainActivityCallback: (() -> Unit)? = null // needed for onConfigChanged
+    private var hasOverlayShown = false // "Overlay" refers to all overlays across all displays
+
+    private lateinit var displayIds: Set<Int>
+    lateinit var displayIdToDeferredScreenshotMap: Map<Int, Deferred<Bitmap>>
+    private val displayIdToDisplayComponentsMap: MutableMap<Int, DisplayComponents> = mutableMapOf()
+
+    /**
+     * ViewModelStoreOwner/SavedStateRegistryOwner implementations required for LifecycleService.
+     * These are unused in multi-display implementation, since each display is mapped to its own
+     * ViewModelStoreOwner instance.
+     */
     private val _viewModelStore = ViewModelStore()
     override val viewModelStore: ViewModelStore
         get() = _viewModelStore
 
-    // SavedStateRegistryOwner implementation
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
-
-    private lateinit var viewModel: DesktopViewModel
 
     /**
      * Custom ViewModelFactory to construct [DesktopViewModel] with SavedStateHandle.
@@ -96,14 +111,10 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     private inner class DesktopViewModelFactory : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T {
             val savedStateHandle = extras.createSavedStateHandle()
-            return DesktopViewModel(
-                savedStateHandle,
-                this@DesktopControllerService.inputHelper
-            ) as T
+            @Suppress("UNCHECKED_CAST")
+            return DesktopViewModel(savedStateHandle) as T
         }
     }
-
-    lateinit var deferredScreenshotBitmap: Deferred<Bitmap>
 
     // LocalBinder to communicate with Activity client, which will always run in the same process.
     private val binder = LocalBinder()
@@ -126,26 +137,6 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
             performAttach() // Connect registry to the lifecycle
             performRestore(null)
         }
-
-        windowContext = windowHelper.getWindowContext(this)
-        windowManager = windowHelper.getWindowManager(windowContext)
-
-        selectColorView = ComposeView(windowContext).apply {
-            setViewTreeLifecycleOwner(this@DesktopControllerService)
-            setViewTreeViewModelStoreOwner(this@DesktopControllerService)
-            setViewTreeSavedStateRegistryOwner(this@DesktopControllerService)
-        }
-
-        val extras = MutableCreationExtras().apply {
-            this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@DesktopControllerService
-            this[VIEW_MODEL_STORE_OWNER_KEY] = this@DesktopControllerService
-            this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] = application
-        }
-        viewModel = ViewModelProvider(
-            viewModelStore,
-            DesktopViewModelFactory(),
-            extras,
-        )[DesktopViewModel::class.java]
     }
 
     // TODO: b/438271594 - Make configuration changes launch fresh screenshot
@@ -165,42 +156,54 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
     /**
      * For responsiveness, force callbacks to immediately remove reticle on select/abort. Flow is:
      * <make selection> -> removeUiOverlay -> MainActivity: sendResult -> finish -> onStop/Destroy
+     *
+     * Multi-display support unfortunately makes this function more expensive. This is because
+     * multi-display resource instantiation cannot start until we know the `displayIds`, which is
+     * only set through the LocalBinder after onCreate() is already called. This service shouldn't
+     * obtain its own set of `displayIds` to ensure against inconsistent states.
      */
     override fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit) {
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, showUiOverlay called")
         if (hasOverlayShown) return
         hasOverlayShown = true
 
-        lifecycleScope.launch {
-            try {
-                val screenshotBitmap = deferredScreenshotBitmap.await()
-                Log.d(
-                    TAG,
-                    "Received " +
-                        "${screenshotBitmap.width} x ${screenshotBitmap.height} screenshot"
-                )
-                val wrappedOnSelectColor = { colorInt: Int ->
-                    removeUiOverlay()
-                    onSelectColor(colorInt)
-                }
-                val wrappedOnAbort = {
-                    removeUiOverlay()
-                    onAbort()
-                }
+        displayIds = displayIdToDeferredScreenshotMap.keys
+        if (displayIds.isEmpty()) throw RuntimeException("Desktop mode finds no displays present")
 
-                viewModel.initialize(screenshotBitmap, wrappedOnSelectColor, wrappedOnAbort)
-                inputDeviceListener.initialize(wrappedOnAbort)
-                abortMainActivityCallback = wrappedOnAbort
-
-                selectColorView.setContent {
-                    DesktopSelectColorOverlay(viewModel)
-                }
-                windowHelper.addFocusedTransparentOverlay(windowManager, selectColorView)
-                inputHelper.registerInputDeviceListener(inputDeviceListener)
-            } catch (e: Exception) {
-                Log.d(TAG, "Error adding ComposeView to WindowManager", e)
-            }
+        val wrappedOnSelectColor = { colorInt: Int ->
+            removeUiOverlay()
+            onSelectColor(colorInt)
         }
+        val wrappedOnAbort = {
+            removeUiOverlay()
+            onAbort()
+        }
+
+        // While polling for the cursor here does make it possible for the user to have switched
+        // displays between EyeDropper launch and UI display, it does ensure consistency
+        // (guarantees that only one cursor rendered), which is not true if we poll any later, or
+        // if each display tries to poll individually.
+        val cursorPositionPair = inputHelper.getCursorPosition(displayIds)
+            ?: throw RuntimeException("Desktop mode finds no cursors present.")
+
+        val (displayWithCursorId, cursorPosition) = cursorPositionPair
+
+        displayIds.forEach { displayId ->
+            val cursorPositionOrNull = cursorPosition.takeIf { displayId == displayWithCursorId }
+            setupDisplayComponents(displayId)
+            setupViewResources(
+                displayId,
+                cursorPositionOrNull,
+                wrappedOnSelectColor,
+                wrappedOnAbort
+            )
+        }
+        // Only one listener between all displays
+        displayListener.initialize(wrappedOnAbort)
+        inputDeviceListener.initialize(wrappedOnAbort)
+
+        displayManager.registerDisplayListener(displayListener, null)
+        inputHelper.registerInputDeviceListener(inputDeviceListener)
     }
 
     override fun removeUiOverlay() {
@@ -208,11 +211,86 @@ class DesktopControllerService : Hilt_DesktopControllerService(),
         if (!hasOverlayShown) return
         hasOverlayShown = false
 
+        displayIds.forEach { displayId -> teardownViewResources(displayId) }
+
+        displayManager.unregisterDisplayListener(displayListener)
+        inputHelper.unregisterInputDeviceListener(inputDeviceListener)
+    }
+
+    // Initialize `displayIdToDisplayComponentsMap`.
+    private fun setupDisplayComponents(displayId: Int) {
+        Log.d(TAG, "Initializing display components for display $displayId...")
+
+        val windowContext = windowHelper.getWindowContext(this, displayId)
+        val windowManager = windowHelper.getWindowManager(windowContext)
+
+        val selectColorView = ComposeView(windowContext).apply {
+            setViewTreeLifecycleOwner(this@DesktopControllerService)
+            setViewTreeViewModelStoreOwner(this@DesktopControllerService)
+            setViewTreeSavedStateRegistryOwner(this@DesktopControllerService)
+        }
+
+        val extras = MutableCreationExtras().apply {
+            this[SAVED_STATE_REGISTRY_OWNER_KEY] = this@DesktopControllerService
+            this[VIEW_MODEL_STORE_OWNER_KEY] = this@DesktopControllerService
+            this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] = application
+        }
+        val viewModel = ViewModelProvider(
+            ViewModelStore(),
+            DesktopViewModelFactory(),
+            extras,
+        )[DesktopViewModel::class.java]
+
+        displayIdToDisplayComponentsMap[displayId] = DisplayComponents(
+            windowManager, selectColorView, viewModel
+        )
+    }
+
+    // Await screenshot just-in-time for viewModel and View initialization
+    private fun setupViewResources(
+        displayId: Int,
+        cursorPosition: Offset?,
+        onColorSelected: (Int) -> Unit,
+        onSelectionCanceled: () -> Unit,
+    ) {
+        Log.d(TAG, "Initializing overlay view for display $displayId...")
+
+        lifecycleScope.launch {
+            val deferredScreenshotBitmap = displayIdToDeferredScreenshotMap[displayId]!!
+            val displayComponent = displayIdToDisplayComponentsMap[displayId]!!
+
+            val selectColorView = displayComponent.selectColorView
+            val windowManager = displayComponent.windowManager
+
+            val viewModel = displayComponent.viewModel
+            viewModel.initialize(
+                deferredScreenshotBitmap.await(),
+                cursorPosition,
+                onColorSelected,
+                onSelectionCanceled
+            )
+
+            try {
+                selectColorView.setContent {
+                    DesktopSelectColorOverlay(viewModel)
+                }
+                windowHelper.addFocusedTransparentOverlay(windowManager, selectColorView)
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception creating and adding overlay view to display $displayId: $e")
+            }
+        }
+    }
+
+    private fun teardownViewResources(displayId: Int) {
+        Log.d(TAG, "Removing overlay for display $displayId...")
+        val displayComponent = displayIdToDisplayComponentsMap[displayId]!!
+        val windowManager = displayComponent.windowManager
+        val selectColorView = displayComponent.selectColorView
+
         try {
             windowHelper.removeView(windowManager, selectColorView)
-            inputHelper.unregisterInputDeviceListener(inputDeviceListener)
         } catch (e: Exception) {
-            Log.d(TAG, "Error removing ComposeView from WindowManager", e)
+            Log.e(TAG, "Error removing overlay on display $displayId: $e")
         }
     }
 }
