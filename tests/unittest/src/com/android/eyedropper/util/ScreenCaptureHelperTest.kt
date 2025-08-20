@@ -19,6 +19,8 @@ package com.android.eyedropper.util
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.hardware.HardwareBuffer
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.view.IWindowManager
 import android.window.IScreenCaptureCallback
 import android.window.ScreenCapture
@@ -58,8 +60,11 @@ class ScreenCaptureHelperTest {
     @BindValue val mockIWindowManager = mock<IWindowManager>()
     @BindValue val mockInputHelper = mock<InputHelper>()
     @BindValue val mockWindowHelper = mock<WindowHelper>()
+    @BindValue val mockDisplayManager = mock<DisplayManager>()
 
     @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
+
+    private val displayId = Display.DEFAULT_DISPLAY
 
     private val mockColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
     private val mockHardwareBuffer = HardwareBuffer.create(
@@ -86,7 +91,7 @@ class ScreenCaptureHelperTest {
             }
         }
         runBlocking {
-            val bitmap = screenCaptureHelper.captureScreenshotAsync()
+            val bitmap = screenCaptureHelper.captureScreenshotAsync(displayId)
             assertThat(bitmap).isNotNull()
             assertThat(bitmap.width).isEqualTo(1)
             assertThat(bitmap.height).isEqualTo(1)
@@ -103,7 +108,7 @@ class ScreenCaptureHelperTest {
                 null
             }
         }
-        runBlocking { screenCaptureHelper.captureScreenshotAsync() }
+        runBlocking { screenCaptureHelper.captureScreenshotAsync(displayId) }
         verify(mockIWindowManager).screenCapture(any(), any()) // Implicitly asserts non-null
     }
 
@@ -122,7 +127,7 @@ class ScreenCaptureHelperTest {
         }
 
         val exception = assertFailsWith<RuntimeException> {
-            screenCaptureHelper.captureScreenshotAsync()
+            screenCaptureHelper.captureScreenshotAsync(displayId)
         }
         verify(mockIWindowManager).screenCapture(any(), any()) // Implicitly asserts non-null
         assertThat(exception).hasMessageThat().contains(ScreenCaptureHelper.RUNTIME_ERROR)
@@ -136,7 +141,7 @@ class ScreenCaptureHelperTest {
         val startTime = System.currentTimeMillis()
         // onSuccess/onFailure undefined, so never called.
         val exception = assertFailsWith<RuntimeException> {
-            screenCaptureHelper.captureScreenshotAsync()
+            screenCaptureHelper.captureScreenshotAsync(displayId)
         }
         val endTime = System.currentTimeMillis()
 

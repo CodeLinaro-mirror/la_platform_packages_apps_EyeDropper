@@ -16,16 +16,18 @@
 
 package com.android.eyedropper.util
 
+import android.content.Context
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import javax.inject.Inject
 import javax.inject.Singleton
 
-@Singleton // Match scope of WindowManager
+@Singleton
 class WindowHelper @Inject constructor(
-    private val windowManager: WindowManager,
+    private val displayManager: DisplayManager
 ) {
     private fun getFocusedTransparentOverlayLayoutParams(): WindowManager.LayoutParams {
         val layoutFlags =
@@ -46,12 +48,24 @@ class WindowHelper @Inject constructor(
         return layoutParams
     }
 
-    fun addFocusedTransparentOverlay(view: View) {
+    fun addFocusedTransparentOverlay(windowManager: WindowManager, view: View) {
         val layoutParams = getFocusedTransparentOverlayLayoutParams()
         windowManager.addView(view, layoutParams)
     }
 
-    fun removeView(view: View) {
+    fun removeView(windowManager: WindowManager, view: View) {
         windowManager.removeView(view)
+    }
+
+    fun getWindowContext(context: Context, displayId: Int): Context {
+        val defaultDisplay = displayManager.getDisplay(displayId)
+            ?: throw IllegalArgumentException("Display $displayId not found")
+        val displayContext = context.createDisplayContext(defaultDisplay)
+
+        return displayContext.createWindowContext(WindowManager.LayoutParams.TYPE_SCREENSHOT, null)
+    }
+
+    fun getWindowManager(displayContext: Context): WindowManager {
+        return displayContext.getSystemService(WindowManager::class.java)
     }
 }

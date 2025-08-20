@@ -20,6 +20,7 @@ import android.content.ComponentName
 import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.os.IBinder
+import android.util.Log
 import kotlinx.coroutines.Deferred
 
 /**
@@ -33,8 +34,8 @@ import kotlinx.coroutines.Deferred
  * @param onAbort Callback invoked if the overlay is dismissed without selection.
  */
 class DesktopServiceConnection(
-    private val deferredScreenshotBitmap: Deferred<Bitmap>,
-    private val onSelectColor: (Int, Int) -> Unit,
+    private val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>>,
+    private val onSelectColor: (Int) -> Unit,
     private val onAbort: () -> Unit,
 ) : ServiceConnection {
 
@@ -43,8 +44,9 @@ class DesktopServiceConnection(
     var isBound: Boolean = false
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
+        Log.d("DesktopConnection", "onServiceConnected called")
         desktopController = (service as DesktopControllerService.LocalBinder).getService()
-        desktopController.deferredScreenshotBitmap = deferredScreenshotBitmap
+        desktopController.displayIdToDeferredScreenshotMap = deferredScreenshotsMap
         desktopController.showUiOverlay(onSelectColor, onAbort)
         isBound = true // Set in here instead of after call b/c async
     }
