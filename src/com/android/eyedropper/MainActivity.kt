@@ -16,24 +16,24 @@
 
 package com.android.eyedropper
 
-import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.android.eyedropper.desktop.DesktopControllerService
 import com.android.eyedropper.desktop.DesktopServiceConnection
+import com.android.eyedropper.touchscreen.TouchscreenControllerActivity
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.ScreenCaptureHelper
 import dagger.hilt.android.AndroidEntryPoint
-import jakarta.inject.Inject
+import javax.inject.Inject
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
 
 private const val TAG = "MainActivity"
 private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
@@ -49,55 +49,85 @@ enum class Mode {
 class MainActivity : Hilt_MainActivity() {
     @Inject lateinit var inputHelper: InputHelper
     @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
-
-    private lateinit var deferredScreenshotBitmap: Deferred<Bitmap>
-    private lateinit var desktopConnection: DesktopServiceConnection
+    @Inject lateinit var displayManager: DisplayManager
+    private var desktopConnection: DesktopServiceConnection? = null
 
     // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
     private lateinit var mode: Mode
 
+    // Launch touchscreen UX via startActivityForResult.
+    // Set as val because launchers must be set unconditionally
+    private val touchscreenActivityLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                val colorInt = result.data?.getIntExtra(EXTRA_COLOR, -1)!!
+                sendColor(colorInt)
+            } else {
+                Log.d(TAG, "resultCode != OK")
+                finish()
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Launch screenshot job as early as possible
-        deferredScreenshotBitmap = lifecycleScope.async(Dispatchers.IO) {
-            Log.d(TAG, "initiating screenshot capture...")
-            screenCaptureHelper.captureScreenshotAsync()
+        Log.d(TAG, "onCreate called")
+        if (inputHelper.isDesktopMode()) {
+            mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
+            // Create Desktop UI service if doesn't exist, then bind
+            // Launch screenshot job as early as possible
+            val displayIds = displayManager.displays.map { it.displayId }
+            val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>> = displayIds.associateWith {
+                lifecycleScope.async(Dispatchers.IO) {
+                    screenCaptureHelper.captureScreenshotAsync(it)
+                }
+            }
+            desktopConnection = DesktopServiceConnection(
+                deferredScreenshotsMap, ::sendColor, ::onAbort
+            )
+        } else {
+            mode = Mode.TOUCHSCREEN
+            val intent = Intent(this, TouchscreenControllerActivity::class.java)
+            // Start activity only if initial launch
+            if (savedInstanceState == null) {
+                touchscreenActivityLauncher.launch(intent)
+            }
         }
-        desktopConnection = DesktopServiceConnection(
-            deferredScreenshotBitmap, ::sendColorAt, ::onAbort)
     }
 
     override fun onStart() {
         super.onStart()
-        if (inputHelper.isDesktopMode()) {
-            mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
-            // Create Desktop UI service if doesn't exist, then bind
-            val bindIntent = Intent(this, DesktopControllerService::class.java)
-            bindService(bindIntent, desktopConnection, Context.BIND_AUTO_CREATE)
-        } else {
-            // TODO: b/399172476 - Implement TouchscreenUI
-            Log.e(TAG, "Touchscreen mode not implemented")
-            finish()
+        Log.d(TAG, "onStart called")
+        when (mode) {
+            Mode.DESKTOP -> {
+                // Create Desktop UI service if doesn't exist, then bind
+                val connection = checkNotNull(desktopConnection)
+                val intent = Intent(this, DesktopControllerService::class.java)
+                if (!bindService(intent, connection, BIND_AUTO_CREATE)) {
+                    Log.e(TAG, "Failed to bind to DesktopControllerService")
+                    finish()
+                }
+            }
+            Mode.TOUCHSCREEN -> {}
         }
     }
 
     override fun onStop() {
-        Log.d(TAG, "onStop called, isBound = $desktopConnection.isBound")
+        Log.d(TAG, "onStop called")
         super.onStop()
-        if (mode == Mode.DESKTOP) {
-            if (!desktopConnection.isBound) return
-            try {
-                unbindService(desktopConnection)
-                desktopConnection.isBound = false
-            } catch (e: IllegalArgumentException) {
-                Log.e(TAG, "Error unbinding service: $e")
-            } catch (e: Exception) {
-                Log.d(TAG, "Error on onStop teardown: $e")
+        when (mode) {
+            Mode.DESKTOP -> {
+                val connection = checkNotNull(desktopConnection)
+                if (!connection.isBound) return
+                try {
+                    unbindService(connection)
+                    connection.isBound = false
+                } catch (e: IllegalArgumentException) {
+                    Log.e(TAG, "Error unbinding service: $e")
+                } catch (e: Exception) {
+                    Log.d(TAG, "Error on onStop teardown: $e")
+                }
             }
-        } else {
-            // TODO: b/399172476 - Implement TouchscreenUI
-            Log.e(TAG, "Touchscreen mode not implemented")
-            finish()
+            Mode.TOUCHSCREEN -> {}
         }
     }
 
@@ -105,17 +135,14 @@ class MainActivity : Hilt_MainActivity() {
      * Callback passed to the UI. The UI layer records the click coordinate, and this function
      * retrieves the color at the coordinate.
      */
-    private fun sendColorAt(x: Int, y: Int) {
-        Log.d(TAG, "sendColorAt called! sending over ($x, $y)")
-        lifecycleScope.launch {
-            val colorInt = deferredScreenshotBitmap.await().getPixel(x, y)
-            val resultIntent = Intent().apply {
-                putExtra(EXTRA_COLOR, colorInt)
-            }
-            setResult(Activity.RESULT_OK, resultIntent)
-
-            finish()
+    private fun sendColor(colorInt: Int) {
+        Log.d(TAG, "sendColor called! sending over $colorInt")
+        val resultIntent = Intent().apply {
+            putExtra(EXTRA_COLOR, colorInt)
         }
+        setResult(RESULT_OK, resultIntent)
+
+        finish()
     }
 
     /**
@@ -124,7 +151,7 @@ class MainActivity : Hilt_MainActivity() {
      */
     private fun onAbort() {
         Log.d(TAG, "onAbort called.")
-        setResult(Activity.RESULT_CANCELED)
+        setResult(RESULT_CANCELED)
 
         finish()
     }

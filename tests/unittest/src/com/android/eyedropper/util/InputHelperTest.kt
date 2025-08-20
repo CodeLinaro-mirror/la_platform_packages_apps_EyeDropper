@@ -20,8 +20,8 @@ import android.graphics.PointF
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.os.Handler
-import android.view.Display
 import android.view.InputDevice
+import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.di.MainThreadHandlerModule
 import com.android.eyedropper.di.SystemServiceModule
@@ -57,15 +57,13 @@ class InputHelperTest {
     private val mockVirtualMouse =
         createMockDevice(VIRTUAL_MOUSE_ID, isMouse = true, isVirtual = true)
     private val mockOtherDevice = createMockDevice(OTHER_DEVICE_ID)
-    private val mockDisplay1 = createMockDisplay(DISPLAY1_ID)
-    private val mockDisplay2 = createMockDisplay(DISPLAY2_ID)
+    private val mockDisplayIds = setOf(DISPLAY1_ID, DISPLAY2_ID)
 
     @BindValue val mockInputManager = mock<InputManager>()
-    @BindValue val mockDisplayManager = mock<DisplayManager>()
     @BindValue val mockWindowHelper = mock<WindowHelper>()
     @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
     @BindValue val mainThreadHandler = mock<Handler>()
-
+    @BindValue val mockDisplayManager = mock<DisplayManager>()
     @Inject lateinit var inputHelper: InputHelper
 
     @Before
@@ -154,41 +152,41 @@ class InputHelperTest {
     // (4) Get cursor position
     @Test
     fun getCursorPosition_onSingleDisplay_findsCursor() {
-        setupDisplays(arrayOf(mockDisplay1))
+        val singleDisplay = setOf(DISPLAY1_ID)
         val expectedPos = PointF(10f, 10f)
+        val expectedRes = Pair(DISPLAY1_ID, Offset(10f, 10f))
         mockInputManager.stub {
             on { getCursorPosition(DISPLAY1_ID) } doReturn expectedPos
         }
 
-        val actualPos = inputHelper.getCursorPosition()
+        val actualPos = inputHelper.getCursorPosition(singleDisplay)
 
-        assertThat(expectedPos).isEqualTo(actualPos)
+        assertThat(expectedRes ).isEqualTo(actualPos)
         verify(mockInputManager).getCursorPosition(DISPLAY1_ID)
     }
 
     @Test
     fun getCursorPosition_onMultipleDisplays_findsCursor() {
-        setupDisplays(arrayOf(mockDisplay1, mockDisplay2))
         val expectedPos = PointF(10f, 10f)
+        val expectedRes = Pair(DISPLAY2_ID, Offset(10f, 10f))
         mockInputManager.stub {
             on { getCursorPosition(DISPLAY1_ID) } doReturn null
             on { getCursorPosition(DISPLAY2_ID )} doReturn expectedPos
         }
 
-        val actualPos = inputHelper.getCursorPosition()
+        val actualPos = inputHelper.getCursorPosition(mockDisplayIds)
 
-        assertThat(expectedPos).isEqualTo(actualPos)
+        assertThat(expectedRes).isEqualTo(actualPos)
         verify(mockInputManager).getCursorPosition(DISPLAY2_ID)
     }
 
     @Test
     fun getCursorPosition_noCursorFound_returnsNull() {
-        setupDisplays(arrayOf(mockDisplay1, mockDisplay2))
         mockInputManager.stub {
             on { getCursorPosition(any()) } doReturn null
         }
 
-        val actualPos = inputHelper.getCursorPosition()
+        val actualPos = inputHelper.getCursorPosition(mockDisplayIds)
 
         assertThat(actualPos).isNull()
         verify(mockInputManager).getCursorPosition(DISPLAY1_ID)
@@ -218,16 +216,6 @@ class InputHelperTest {
     private fun setupInputDevices(ids: IntArray) {
         mockInputManager.stub {
             on { inputDeviceIds } doReturn ids
-        }
-    }
-
-    private fun createMockDisplay(displayId: Int) = mock<Display> {
-        on { this.displayId } doReturn displayId
-    }
-
-    private fun setupDisplays(displays: Array<Display>) {
-        mockDisplayManager.stub {
-            on { this.displays } doReturn displays
         }
     }
 

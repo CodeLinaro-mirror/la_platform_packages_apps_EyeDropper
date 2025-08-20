@@ -16,6 +16,7 @@
 
 package com.android.eyedropper.desktop
 
+import android.hardware.display.DisplayManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.di.SystemServiceModule
 import com.android.eyedropper.util.InputHelper
@@ -59,6 +60,7 @@ class DesktopInputDeviceListenerTest {
     }
     @BindValue val mockWindowHelper = mock<WindowHelper>()
     @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
+    @BindValue val mockDisplayManager = mock<DisplayManager>()
 
     @Inject lateinit var listener: DesktopInputDeviceListener
 

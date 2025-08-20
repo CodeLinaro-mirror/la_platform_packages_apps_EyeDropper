@@ -36,6 +36,12 @@
                 <action android:name="android.intent.action.OPEN_EYE_DROPPER"/>
             </intent-filter>
         </activity>
+        <activity
+            android:name=".touchscreen.TouchscreenControllerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TouchscreenActivity"
+            android:windowSoftInputMode="adjustResize"> <!-- To go edge-to-edge -->
+        </activity>
         <service
             android:name=".desktop.DesktopControllerService"
             android:exported="false">

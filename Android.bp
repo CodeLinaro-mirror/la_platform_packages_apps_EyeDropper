@@ -11,6 +11,7 @@ android_library {
     platform_apis: true,
     static_libs: [
         "androidx.activity_activity", // ComponentActivity
+        "androidx.activity_activity-compose", // setContent
         "androidx.appcompat_appcompat", // AppCompatResources
         "hilt_android",
 
@@ -20,8 +21,12 @@ android_library {
         "androidx.compose.ui_ui-graphics",
         "androidx.compose.ui_ui-geometry",
         "androidx.compose.ui_ui-unit",
+        "androidx.compose.material_material-icons-core",
+        "androidx.compose.material_material-icons-extended",
         "androidx.compose.foundation_foundation",
         "androidx.compose.foundation_foundation-layout",
+
+        "androidx.compose.material3_material3",
 
         // Lifecycle, ViewModel, SavedState for ComposeView
         "androidx.lifecycle_lifecycle-service",
@@ -29,6 +34,7 @@ android_library {
         "androidx.lifecycle_lifecycle-runtime", // Provides setViewTreeLifecycleOwner
         "androidx.lifecycle_lifecycle-viewmodel", // Provides setViewTreeViewModelStoreOwner
         "androidx.savedstate_savedstate", // Provides setViewTreeSavedStateRegistryOwner
+        "androidx.lifecycle_lifecycle-viewmodel-compose",
     ],
 }
 

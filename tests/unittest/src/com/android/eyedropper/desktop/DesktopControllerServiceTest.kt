@@ -16,12 +16,15 @@
 
 package com.android.eyedropper.desktop
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
 import android.view.View
+import android.view.WindowManager
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -29,7 +32,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.ServiceTestRule
 import com.android.eyedropper.di.MainThreadHandlerModule
-import com.android.eyedropper.di.SystemServiceModule
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.ScreenCaptureHelper
 import com.android.eyedropper.util.WindowHelper
@@ -50,6 +52,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 
 /**
@@ -57,7 +60,7 @@ import org.mockito.kotlin.verify
  *
  * Usage: atest EyeDropperUnitTests:DesktopControllerTest
  */
-@UninstallModules(SystemServiceModule::class, MainThreadHandlerModule::class)
+@UninstallModules(MainThreadHandlerModule::class)
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class DesktopControllerServiceTest {
@@ -68,26 +71,42 @@ class DesktopControllerServiceTest {
     // Will be incorrectly attached to Activity by default if not empty
     @get:Rule(order = 2) val composeTestRule = createEmptyComposeRule()
 
-    @BindValue val mockInputHelper = mock<InputHelper> { on { isDesktopMode() } doReturn true }
+    private val displayId = Display.DEFAULT_DISPLAY
+
+    @BindValue val mockInputHelper = mock<InputHelper> {
+        on { isDesktopMode() } doReturn true
+        on { getCursorPosition(any()) } doReturn Pair(displayId, Offset(10f, 10f))
+    }
     @BindValue val mockWindowHelper = mock<WindowHelper>()
     @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
     @BindValue val mockInputDeviceListener = mock<DesktopInputDeviceListener>()
     @BindValue val mainThreadHandler = Handler(Looper.getMainLooper())
 
-    private val context: Context = InstrumentationRegistry.getInstrumentation().context
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var service: DesktopControllerService
 
     @Before
     fun setUp() {
         hiltRule.inject()
+        val mockDisplay = context.getSystemService(
+            DisplayManager::class.java
+        ).getDisplay(displayId)
+        val mockWindowContext = context.createDisplayContext(mockDisplay)
+            .createWindowContext(WindowManager.LayoutParams.TYPE_SCREENSHOT, null)
+        val mockWindowManager = mockWindowContext.getSystemService(WindowManager::class.java)
+        mockWindowHelper.stub {
+            on { getWindowContext(any(), any()) } doReturn mockWindowContext
+            on { getWindowManager(any()) } doReturn mockWindowManager
+        }
         try {
             val binder = serviceRule.bindService(
                 Intent(context, DesktopControllerService::class.java)
             )
             service = (binder as DesktopControllerService.LocalBinder).getService()
             // Must manually initialize the lateinit var, b/c normally init by MainActivity
-            val dummyBitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-            service.deferredScreenshotBitmap = CompletableDeferred(dummyBitmap)
+            val dummyDeferredBitmap =
+                CompletableDeferred(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+            service.displayIdToDeferredScreenshotMap = mapOf(Pair(displayId, dummyDeferredBitmap))
         } catch (e: TimeoutException) {
             throw RuntimeException("Failed to bind to DesktopController service", e)
         }
@@ -108,7 +127,7 @@ class DesktopControllerServiceTest {
 
     @Test
     fun showUiOverlay_addsViewAndRegistersListener() {
-        val onSelectColor: (Int, Int) -> Unit = mock()
+        val onSelectColor: (Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -117,7 +136,9 @@ class DesktopControllerServiceTest {
         composeTestRule.waitForIdle()
 
         val viewCaptor = argumentCaptor<View>()
-        verify(mockWindowHelper).addFocusedTransparentOverlay(viewCaptor.capture())
+        verify(
+            mockWindowHelper
+        ).addFocusedTransparentOverlay(any<WindowManager>(), viewCaptor.capture())
         verify(mockInputHelper).registerInputDeviceListener(eq(mockInputDeviceListener))
         verify(mockInputDeviceListener).initialize(any())
 
@@ -128,7 +149,7 @@ class DesktopControllerServiceTest {
 
     @Test
     fun removeUiOverlay_removesViewAndUnregistersListener() {
-        val onSelectColor: (Int, Int) -> Unit = mock()
+        val onSelectColor: (Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             service.showUiOverlay(onSelectColor, onAbort)
@@ -140,13 +161,13 @@ class DesktopControllerServiceTest {
         }
         composeTestRule.waitForIdle()
 
-        verify(mockWindowHelper).removeView(any<ComposeView>())
+        verify(mockWindowHelper).removeView(any<WindowManager>(), any<ComposeView>())
         verify(mockInputHelper).unregisterInputDeviceListener(mockInputDeviceListener)
     }
 
     @Test
     fun wrappedOnAbort_removesOverlayAndCallsCallback() {
-        val onSelectColor: (Int, Int) -> Unit = mock()
+        val onSelectColor: (Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -162,7 +183,7 @@ class DesktopControllerServiceTest {
         }
         composeTestRule.waitForIdle()
 
-        verify(mockWindowHelper).removeView(any<ComposeView>())
+        verify(mockWindowHelper).removeView(any<WindowManager>(), any<ComposeView>())
         verify(mockInputHelper).unregisterInputDeviceListener(mockInputDeviceListener)
         verify(onAbort).invoke()
     }
