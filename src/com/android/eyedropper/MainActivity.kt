@@ -36,7 +36,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 
 private const val TAG = "MainActivity"
-private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
 
 enum class Mode {
     DESKTOP, TOUCHSCREEN
@@ -60,7 +59,7 @@ class MainActivity : Hilt_MainActivity() {
     private val touchscreenActivityLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
-                val colorInt = result.data?.getIntExtra(EXTRA_COLOR, -1)!!
+                val colorInt = result.data?.getIntExtra(Intent.EXTRA_COLOR, -1)!!
                 sendColor(colorInt)
             } else {
                 Log.d(TAG, "resultCode != OK")
@@ -138,7 +137,7 @@ class MainActivity : Hilt_MainActivity() {
     private fun sendColor(colorInt: Int) {
         Log.d(TAG, "sendColor called! sending over $colorInt")
         val resultIntent = Intent().apply {
-            putExtra(EXTRA_COLOR, colorInt)
+            putExtra(Intent.EXTRA_COLOR, colorInt)
         }
         setResult(RESULT_OK, resultIntent)
 
