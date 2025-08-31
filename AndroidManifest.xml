@@ -34,6 +34,7 @@
             android:theme="@style/Theme.Transparent">
             <intent-filter android:priority="1">
                 <action android:name="android.intent.action.OPEN_EYE_DROPPER"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
         <activity

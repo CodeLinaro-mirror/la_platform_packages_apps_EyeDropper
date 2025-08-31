@@ -100,7 +100,7 @@ class TouchscreenControllerActivity : Hilt_TouchscreenControllerActivity(), EyeD
      */
     private fun onColorSelected(colorInt: Int) {
         setResult(RESULT_OK, Intent().apply {
-            putExtra(EXTRA_COLOR, colorInt)
+            putExtra(Intent.EXTRA_COLOR, colorInt)
         })
         finish()
     }
@@ -112,9 +112,5 @@ class TouchscreenControllerActivity : Hilt_TouchscreenControllerActivity(), EyeD
         Log.d(TAG, "Selection cancelled")
         setResult(RESULT_CANCELED)
         finish()
-    }
-
-    private companion object {
-        private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
     }
 }

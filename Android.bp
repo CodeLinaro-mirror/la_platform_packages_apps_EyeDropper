@@ -47,3 +47,19 @@ android_app {
         "EyeDropperLib",
     ],
 }
+
+aconfig_declarations {
+    name: "com.android.eyedropper.flags-aconfig",
+    package: "com.android.eyedropper",
+    container: "system",
+    exportable: true,
+    srcs: [
+        "flags/eye_dropper_flags.aconfig",
+    ],
+}
+
+java_aconfig_library {
+    name: "com.android.eyedropper.flags-aconfig-java",
+    aconfig_declarations: "com.android.eyedropper.flags-aconfig",
+    defaults: ["framework-minus-apex-aconfig-java-defaults"],
+}
