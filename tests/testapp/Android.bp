@@ -1,0 +1,27 @@
+package {
+    // See: http://go/android-license-faq
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_app {
+    name: "EyeDropperTester",
+    srcs: ["src/**/*.kt"],
+    resource_dirs: ["res"],
+    platform_apis: true,
+    certificate: "platform",
+    static_libs: [
+        "androidx.activity_activity", // ComponentActivity
+        "androidx.activity_activity-compose", // setContent
+
+        // Jetpack Compose Runtime and UI
+        "androidx.compose.runtime_runtime",
+        "androidx.compose.ui_ui-graphics",
+        "androidx.compose.ui_ui-unit",
+
+        // Jetpack Compose Foundation
+        "androidx.compose.foundation_foundation",
+        "androidx.compose.foundation_foundation-layout",
+
+        "androidx.compose.material3_material3",
+    ],
+}

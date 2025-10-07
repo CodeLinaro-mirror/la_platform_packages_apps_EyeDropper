@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/reticle_handle_view_ring">
+        <shape
+            android:shape="oval">
+            <size
+                android:width="@dimen/reticle_handle_view_outer_circle_size"
+                android:height="@dimen/reticle_handle_view_outer_circle_size"/>
+            <stroke
+                android:width="@dimen/reticle_handle_view_outer_ring_width"
+                android:color="@color/reticle_bg_color"/>
+        </shape>
+    </item>
+
+    <item
+        android:id="@+id/reticle_handle_view_outer_outline">
+        <shape
+            android:shape="oval">
+            <size
+                android:width="@dimen/reticle_handle_view_outer_circle_size"
+                android:height="@dimen/reticle_handle_view_outer_circle_size"/>
+            <stroke
+                android:width="@dimen/reticle_handle_view_outer_outline_stroke_width"
+                android:color="@color/google_grey600"/>
+        </shape>
+    </item>
+
+    <item
+        android:id="@+id/reticle_handle_view_inner_outline"
+        android:gravity="center">
+        <shape
+            android:shape="oval">
+            <size
+                android:width="@dimen/reticle_handle_view_inner_circle_size"
+                android:height="@dimen/reticle_handle_view_inner_circle_size"/>
+            <stroke
+                android:width="@dimen/reticle_handle_view_inner_outline_stroke_width"
+                android:color="@color/google_grey600"/>
+        </shape>
+    </item>
+
+</layer-list>
