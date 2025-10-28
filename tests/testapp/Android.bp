@@ -7,8 +7,7 @@ android_app {
     name: "EyeDropperTester",
     srcs: ["src/**/*.kt"],
     resource_dirs: ["res"],
-    platform_apis: true,
-    certificate: "platform",
+    sdk_version: "current",
     static_libs: [
         "androidx.activity_activity", // ComponentActivity
         "androidx.activity_activity-compose", // setContent
