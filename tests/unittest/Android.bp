@@ -19,6 +19,7 @@ android_test {
         "androidx.test.core",
         "androidx.test.runner",
         "androidx.test.rules",
+        "androidx.test.espresso.intents",
         "androidx.test.ext.junit",
         "androidx.compose.ui_ui-test",
         "androidx.compose.ui_ui-test-junit4",

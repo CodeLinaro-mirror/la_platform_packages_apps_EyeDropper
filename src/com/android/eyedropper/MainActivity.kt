@@ -46,10 +46,14 @@ enum class Mode {
  */
 @AndroidEntryPoint(ComponentActivity::class)
 class MainActivity : Hilt_MainActivity() {
-    @Inject lateinit var inputHelper: InputHelper
-    @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
-    @Inject lateinit var displayManager: DisplayManager
+    @Inject
+    lateinit var inputHelper: InputHelper
+    @Inject
+    lateinit var screenCaptureHelper: ScreenCaptureHelper
+    @Inject
+    lateinit var displayManager: DisplayManager
     private var desktopConnection: DesktopServiceConnection? = null
+    private var desktopSetupInitiated = false
 
     // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
     private lateinit var mode: Mode
@@ -72,17 +76,6 @@ class MainActivity : Hilt_MainActivity() {
         Log.d(TAG, "onCreate called")
         if (inputHelper.isDesktopMode()) {
             mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
-            // Create Desktop UI service if doesn't exist, then bind
-            // Launch screenshot job as early as possible
-            val displayIds = displayManager.displays.map { it.displayId }
-            val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>> = displayIds.associateWith {
-                lifecycleScope.async(Dispatchers.IO) {
-                    screenCaptureHelper.captureScreenshotAsync(it)
-                }
-            }
-            desktopConnection = DesktopServiceConnection(
-                deferredScreenshotsMap, ::sendColor, ::onAbort
-            )
         } else {
             mode = Mode.TOUCHSCREEN
             val intent = Intent(this, TouchscreenControllerActivity::class.java)
@@ -93,20 +86,32 @@ class MainActivity : Hilt_MainActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        Log.d(TAG, "onStart called")
-        when (mode) {
-            Mode.DESKTOP -> {
-                // Create Desktop UI service if doesn't exist, then bind
-                val connection = checkNotNull(desktopConnection)
-                val intent = Intent(this, DesktopControllerService::class.java)
-                if (!bindService(intent, connection, BIND_AUTO_CREATE)) {
-                    Log.e(TAG, "Failed to bind to DesktopControllerService")
-                    finish()
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Log.d(TAG, "onWindowFocusChanged called with hasFocus: $hasFocus")
+
+        if (mode == Mode.DESKTOP && !desktopSetupInitiated) {
+            desktopSetupInitiated = true
+
+            // Launch screenshot job
+            val displayIds = displayManager.displays.map { it.displayId }
+            val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>> =
+                displayIds.associateWith { displayId ->
+                    lifecycleScope.async(Dispatchers.IO) {
+                        screenCaptureHelper.captureScreenshotAsync(displayId)
+                    }
                 }
+            desktopConnection = DesktopServiceConnection(
+                deferredScreenshotsMap, ::sendColor, ::onAbort
+            )
+
+            // Create Desktop UI service if doesn't exist, then bind
+            val connection = checkNotNull(desktopConnection)
+            val intent = Intent(this, DesktopControllerService::class.java)
+            if (!bindService(intent, connection, BIND_AUTO_CREATE)) {
+                Log.e(TAG, "Failed to bind to DesktopControllerService")
+                onAbort()
             }
-            Mode.TOUCHSCREEN -> {}
         }
     }
 
@@ -126,6 +131,7 @@ class MainActivity : Hilt_MainActivity() {
                     Log.d(TAG, "Error on onStop teardown: $e")
                 }
             }
+
             Mode.TOUCHSCREEN -> {}
         }
     }
