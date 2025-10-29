@@ -20,8 +20,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults.buttonColors
@@ -45,26 +45,24 @@ import com.android.eyedropper.R
  */
 @Composable
 fun ControlBar(
-    isLandscape: Boolean,
     onSelectClicked: () -> Unit,
     onCancelClicked: () -> Unit,
 ) {
     val buttonPadding = Modifier.padding(
         top = dimensionResource(R.dimen.button_group_vertical_padding_top),
         bottom = dimensionResource(R.dimen.button_group_vertical_padding_bottom),
+        start = dimensionResource(R.dimen.color_picker_buttons_padding_start),
         end = dimensionResource(R.dimen.color_picker_buttons_padding_end)
     )
-    val buttonsAlignment = if (isLandscape) Alignment.BottomEnd else Alignment.BottomCenter
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .wrapContentSize()
             .background(Color.White),
-        contentAlignment = buttonsAlignment
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .wrapContentSize()
                 .then(buttonPadding),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.Bottom,

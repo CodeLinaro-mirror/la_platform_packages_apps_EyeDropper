@@ -46,6 +46,7 @@
     <dimen name="reticle_down_arrow_button_margin_bottom">7dp</dimen>
 
     <dimen name="color_picker_info_padding_start">18dp</dimen>
+    <dimen name="color_picker_buttons_padding_start">20dp</dimen>
     <dimen name="color_picker_buttons_padding_end">20dp</dimen>
     <dimen name="color_picker_cancel_button_padding_end">24dp</dimen>
     <dimen name="button_group_vertical_padding_top">10dp</dimen>
