@@ -85,7 +85,7 @@ fun TouchscreenMainScreen(
             .pointerHoverIcon(transparentCursor)
     ) {
         // (2) Main box housing the color picker and apply/cancel bar
-        // TODO: b/435295269 - panel to select between multiple displays
+        // TODO: b/455923449 - panel to select between multiple displays
         Box(
             modifier = Modifier
                 .fillMaxSize()
