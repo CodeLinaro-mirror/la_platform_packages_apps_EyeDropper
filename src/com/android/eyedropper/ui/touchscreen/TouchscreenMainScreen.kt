@@ -30,9 +30,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -82,7 +85,7 @@ fun TouchscreenMainScreen(
             .pointerHoverIcon(transparentCursor)
     ) {
         // (2) Main box housing the color picker and apply/cancel bar
-        // TODO: b/435295269 - panel to select between multiple displays
+        // TODO: b/455923449 - panel to select between multiple displays
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -100,7 +103,7 @@ fun TouchscreenMainScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .weight(4f)
+                            .weight(1f)
                             .fillMaxHeight()
                             .testTag(TouchscreenMainScreenTestTags.SCREENSHOT_RETICLE_BOX)
                     ) {
@@ -110,13 +113,13 @@ fun TouchscreenMainScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .weight(1f)
                             .background(Color.White)
+                            .wrapContentWidth()
                             .fillMaxHeight()
-                            .testTag(TouchscreenMainScreenTestTags.CONTROL_BAR_BOX)
+                            .testTag(TouchscreenMainScreenTestTags.CONTROL_BAR_BOX),
+                        contentAlignment = Alignment.BottomEnd
                     ) {
                         ControlBar(
-                            isLandscape = true,
                             onSelectClicked = onSelectClicked,
                             onCancelClicked = onCancelClicked,
                         )
@@ -132,7 +135,7 @@ fun TouchscreenMainScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .weight(4f)
+                            .weight(1f)
                             .fillMaxWidth()
                     ) {
                         ScreenshotWithReticle(
@@ -141,12 +144,12 @@ fun TouchscreenMainScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .weight(1f)
                             .background(Color.White)
+                            .wrapContentHeight()
                             .fillMaxWidth(),
+                        contentAlignment = Alignment.BottomEnd
                     ) {
                         ControlBar(
-                            isLandscape = false,
                             onSelectClicked = onSelectClicked,
                             onCancelClicked = onCancelClicked
                         )
