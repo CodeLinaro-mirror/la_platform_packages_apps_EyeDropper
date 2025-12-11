@@ -18,6 +18,9 @@ package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,6 +61,8 @@ import androidx.compose.ui.unit.roundToIntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.ui.utils.ARROW_PADDING_PX
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
+import com.android.eyedropper.ui.utils.ReticleDimensions
+import com.android.eyedropper.ui.utils.ReticleDirection
 import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.ui.utils.ReticleProps
 import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
@@ -64,8 +70,10 @@ import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.ui.utils.isWithinArrow
 import com.android.eyedropper.ui.utils.toPx
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private const val SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR = 1.2f
 
@@ -104,11 +112,11 @@ fun ScreenshotWithReticle(
     val bitmapSize = IntSize(imageBitmap.width, imageBitmap.height)
     val drawProps = getReticleDrawProps(density)
 
-    val magnifiedPatchNumPx = drawProps.magnifiedPatchNumPx
+    val magnifiedPatchNumPx = drawProps.config.magnifiedPatchNumPx
 
     require(
         imageBitmap.width >= magnifiedPatchNumPx &&
-            imageBitmap.height >= magnifiedPatchNumPx
+                imageBitmap.height >= magnifiedPatchNumPx
     ) {
         "ScreenshotBitmap must be at least ${magnifiedPatchNumPx}x$magnifiedPatchNumPx " +
                 "to draw the reticle, " + "but received ${imageBitmap.width}x${imageBitmap.height}"
@@ -140,6 +148,37 @@ fun ScreenshotWithReticle(
 
     var displayedPointerPosition by remember { mutableStateOf(canvasCenter) }
     var displayedScreenshotCenter by remember { mutableStateOf(canvasCenter) }
+
+    val screenshotBounds by derivedStateOf {
+        val scaledWidth = imageBitmap.width * SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
+        val scaledHeight = imageBitmap.height * SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
+        Rect(
+            left = displayedScreenshotCenter.x - scaledWidth / 2,
+            top = displayedScreenshotCenter.y - scaledHeight / 2,
+            right = displayedScreenshotCenter.x + scaledWidth / 2,
+            bottom = displayedScreenshotCenter.y + scaledHeight / 2
+        )
+    }
+
+    val reticleDirection by remember {
+        derivedStateOf {
+            getReticleDirection(displayedPointerPosition, screenshotBounds, drawProps.dimensions)
+        }
+    }
+
+    val animatedAngle = remember { Animatable(reticleDirection.toAngle()) }
+    LaunchedEffect(reticleDirection) {
+        val targetAngle = reticleDirection.toAngle()
+        val currentAngle = animatedAngle.value
+
+        val diff = calculateShortestAngleDifference(currentAngle, targetAngle)
+        val adjustedTarget = currentAngle + diff
+
+        animatedAngle.animateTo(
+            targetValue = adjustedTarget,
+            animationSpec = spring()
+        )
+    }
 
     /**
      * Convenience local setter for [displayedPointerPosition] & [displayedScreenshotCenter].
@@ -173,76 +212,90 @@ fun ScreenshotWithReticle(
     // The fullscreen container that receives input and draws the screenshot and reticle
     Canvas(
         modifier = modifier
-        .fillMaxSize()
-        .testTag(ScreenshotWithReticleTestTags.CANVAS)
-        .onSizeChanged { size ->
-            if (!initPositionSet) { // Init to center only first time
-                canvasSize = size
-                moveSpeedRatioX = getMoveSpeedRatioX(drawProps, canvasBounds,
-                    imageBitmap.width,
-                    SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR)
-                moveSpeedRatioY = getMoveSpeedRatioY(drawProps, canvasBounds,
-                    imageBitmap.height,
-                    SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR)
-                initPositionSet = true
+            .fillMaxSize()
+            .testTag(ScreenshotWithReticleTestTags.CANVAS)
+            .onSizeChanged { size ->
+                if (!initPositionSet) { // Init to center only first time
+                    canvasSize = size
+                    moveSpeedRatioX = getMoveSpeedRatioX(
+                        drawProps, canvasBounds,
+                        imageBitmap.width,
+                        SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR,
+                        reticleDirection
+                    )
+                    moveSpeedRatioY = getMoveSpeedRatioY(
+                        drawProps, canvasBounds,
+                        imageBitmap.height,
+                        SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
+                    )
+                    initPositionSet = true
+                }
             }
-        }
-        .pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { displayedOffset ->
-                    val totalBounds = getReticleTotalBounds(displayedPointerPosition, drawProps)
-                    viewModel.updateDragging(totalBounds.contains(displayedOffset))
-                },
-                // onDragEnd/onDragCancel set Reticle background to White as default state.
-                onDragEnd = {
-                    viewModel.updateDragging(false)
-                    viewModel.updateHoveredColor(Color.White.toArgb()) // get colorInt
-                },
-                onDragCancel = {
-                    viewModel.updateDragging(false)
-                    viewModel.updateHoveredColor(Color.White.toArgb())
-                },
-                // onDrag sets Reticle background color to the central pixel of the magnified view.
-                onDrag = { change: PointerInputChange, displayedDrag: Offset ->
-                    if (uiState.isDragging) {
-                        change.consume()
-                        val newBitmapPosition = bitmapPointerPosition.convertDragToBitmapPosition(
-                            displayedDrag,
-                            bitmapSize,
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { displayedOffset ->
+                        val totalBounds = getReticleTotalBounds(
+                            displayedPointerPosition,
+                            drawProps.dimensions,
+                            reticleDirection
                         )
+                        viewModel.updateDragging(totalBounds.contains(displayedOffset))
+                    },
+                    // onDragEnd/onDragCancel set Reticle background to White as default state.
+                    onDragEnd = {
+                        viewModel.updateDragging(false)
+                        viewModel.updateHoveredColor(Color.White.toArgb()) // get colorInt
+                    },
+                    onDragCancel = {
+                        viewModel.updateDragging(false)
+                        viewModel.updateHoveredColor(Color.White.toArgb())
+                    },
+                    // onDrag sets Reticle background color to the central pixel of the magnified view.
+                    onDrag = { change: PointerInputChange, displayedDrag: Offset ->
+                        if (uiState.isDragging) {
+                            change.consume()
+                            val newBitmapPosition =
+                                bitmapPointerPosition.convertDragToBitmapPosition(
+                                    displayedDrag,
+                                    bitmapSize,
+                                )
+                            viewModel.updateBitmapPointerPosition(newBitmapPosition)
+                            syncDisplayPositionsToBitmapPosition(newBitmapPosition)
+                        }
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                val keyMoveAmountPx = drawProps.config.keyMoveAmountPx
+                detectTapGestures(
+                    onTap = { tapPosition -> // Move 1 pixel on tap
+                        val newBitmapPosition =
+                            bitmapPointerPosition.convertArrowPressToBitmapPosition(
+                                displayedPointerPosition,
+                                tapPosition,
+                                bitmapSize,
+                                drawProps,
+                                animatedAngle.value,
+                                keyMoveAmountPx,
+                            )
+                        viewModel.updateBitmapPointerPosition(newBitmapPosition)
+                        syncDisplayPositionsToBitmapPosition(newBitmapPosition)
+                    },
+                    onLongPress = { pressPosition -> // Move greater amount on long press (not hold)
+                        val newBitmapPosition =
+                            bitmapPointerPosition.convertArrowPressToBitmapPosition(
+                                displayedPointerPosition,
+                                pressPosition,
+                                bitmapSize,
+                                drawProps,
+                                animatedAngle.value,
+                                keyMoveAmountPx * LONG_PRESS_MOVE_PX,
+                            )
                         viewModel.updateBitmapPointerPosition(newBitmapPosition)
                         syncDisplayPositionsToBitmapPosition(newBitmapPosition)
                     }
-                }
-            )
-        }
-        .pointerInput(Unit) {
-            val keyMoveAmountPx = drawProps.keyMoveAmountPx
-            detectTapGestures(
-                onTap = { tapPosition -> // Move 1 pixel on tap
-                    val newBitmapPosition = bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                        displayedPointerPosition,
-                        tapPosition,
-                        bitmapSize,
-                        drawProps,
-                        keyMoveAmountPx,
-                    )
-                    viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                    syncDisplayPositionsToBitmapPosition(newBitmapPosition)
-                },
-                onLongPress = { pressPosition -> // Move greater amount on long press (not hold)
-                    val newBitmapPosition = bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                        displayedPointerPosition,
-                        pressPosition,
-                        bitmapSize,
-                        drawProps,
-                        keyMoveAmountPx * LONG_PRESS_MOVE_PX,
-                    )
-                    viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                    syncDisplayPositionsToBitmapPosition(newBitmapPosition)
-                }
-            )
-        }
+                )
+            }
     ) {
         // (1) Block drawing until dependents of measure phase are initialized
         if (canvasSize == IntSize.Zero) return@Canvas
@@ -265,6 +318,7 @@ fun ScreenshotWithReticle(
                 uiState = uiState,
                 drawProps = drawProps,
                 bitmapPointerPositionPx = bitmapPointerPosition,
+                angle = animatedAngle.value,
             )
         }
     }
@@ -272,6 +326,52 @@ fun ScreenshotWithReticle(
     // (3) Trigger initialization after Modifier#onSizeChanged, signifying measuring is done
     LaunchedEffect(canvasSize) {
         syncDisplayPositionsToBitmapPosition(bitmapPointerPosition, init = true)
+    }
+}
+
+/**
+ * Calculates the shortest angle difference between two angles on a circle. It ensures the rotation
+ * is always less than 180 degrees.
+ */
+@VisibleForTesting
+fun calculateShortestAngleDifference(currentAngle: Float, targetAngle: Float): Float {
+    val diff = targetAngle - currentAngle
+    return (diff + 180f).mod(360f) - 180f
+}
+
+/**
+ * Determines the direction of the reticle based on the handle's position relative to the
+ * reference bounds (e.g. the screenshot's bounds). The screen is divided into 6 regions
+ * that dictate the direction.
+ */
+@VisibleForTesting
+fun getReticleDirection(
+    handlePosition: Offset,
+    referenceBounds: Rect,
+    dimensions: ReticleDimensions
+): ReticleDirection {
+    // Get representative reticle dimensions by checking bounds in primary directions.
+    // We pass Offset.Zero for position as we only care about the size (width/height).
+    val horizontalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.RIGHT)
+    val verticalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.TOP)
+
+    // Define trigger regions based on reticle dimensions. A region with the width/height of the
+    // reticle is created along the edges of the reference bounds.
+    val leftTrigger = referenceBounds.left + horizontalBounds.width
+    val rightTrigger = referenceBounds.right - horizontalBounds.width
+    val topTrigger = referenceBounds.top + verticalBounds.height
+
+    val isLeft = handlePosition.x < leftTrigger
+    val isRight = handlePosition.x > rightTrigger
+    val isTop = handlePosition.y < topTrigger
+
+    return when {
+        isTop && isLeft -> ReticleDirection.BOTTOM_RIGHT
+        isTop && isRight -> ReticleDirection.BOTTOM_LEFT
+        isLeft -> ReticleDirection.TOP_RIGHT
+        isRight -> ReticleDirection.TOP_LEFT
+        isTop -> ReticleDirection.BOTTOM_LEFT
+        else -> ReticleDirection.TOP
     }
 }
 
@@ -295,18 +395,10 @@ private fun DrawScope.drawScreenshot(
 }
 
 /**
- * Draw reticle with a [drawProps.magnifiedPatchNumPx] sized square magnification patch. Its origin
+ * Draw reticle with a [drawProps.config.magnifiedPatchNumPx] sized square magnification patch. Its origin
  * is the center of its handle, which is set to track [center]. Its background color reflects the
  * central hovered over pixel. Additionally, four arrow buttons are placed on the reticle for fine
  * movement, which disappear on drag.
- *
- * All assets are cached and loaded as bitmaps from [ScreenshotWithReticleConfig]. The original
- * designs in XML are copied from the Accessibility Scanner color picker. Feature parity is on par
- * for the most part, but it lacks 1) Reticle drop shadow 2) Button drop shadow on click 3) Center
- * guide changing colors based on contrast levels.
- *
- * The magnified view is custom and inspired by the Chrome EyeDropper, chosen for a more granular
- * and intuitive interface (center square on 13 x 13 patch vs center cross on much larger patch).
  */
 private fun DrawScope.drawTouchscreenReticle(
     screenshotBitmap: ImageBitmap,
@@ -314,57 +406,73 @@ private fun DrawScope.drawTouchscreenReticle(
     uiState: TouchscreenReticleState,
     drawProps: ReticleProps,
     bitmapPointerPositionPx: Offset,
+    angle: Float,
 ) {
-    val handleSize = Size(drawProps.handleWidthPx, drawProps.handleHeightPx).roundToIntSize()
-    val handleLeftX = center.x - drawProps.handleWidthPx / 2
-    val handleTopY = center.y - drawProps.handleHeightPx / 2
+    val dimensions = drawProps.dimensions
+    val bitmaps = drawProps.bitmaps
+    val config = drawProps.config
+
+    val handleSize = Size(dimensions.handleWidthPx, dimensions.handleHeightPx).roundToIntSize()
+    val handleLeftX = center.x - dimensions.handleWidthPx / 2
+    val handleTopY = center.y - dimensions.handleHeightPx / 2
     val handleTopLeft = Offset(handleLeftX, handleTopY).round()
 
-    val reticleBackgroundLeftX = center.x - drawProps.reticleBackgroundWidthPx / 2
-    val reticleBackgroundBottomY = handleTopY - drawProps.handleMarginTopPx
-    val reticleBackgroundTopY = reticleBackgroundBottomY - drawProps.reticleBackgroundHeightPx
-    val reticleBackgroundTopLeft = Offset(reticleBackgroundLeftX, reticleBackgroundTopY).round()
+    val rotationDegrees = angle + 90
+
+    val reticleInnerCircleCenter = getReticleInnerCircleCenter(center, dimensions, angle)
+
+    // Work backwards to find the background's position based on the inner circle's center.
+    val backgroundOffsetX = -dimensions.reticleBackgroundWidthPx / 2
+    val backgroundOffsetY =
+        -(dimensions.reticleRingWidthPx + dimensions.reticleInnerCircleSizePx / 2)
+    val reticleBackgroundTopLeft =
+        reticleInnerCircleCenter + Offset(backgroundOffsetX, backgroundOffsetY)
+
     val reticleBackgroundSize = Size(
-        drawProps.reticleBackgroundWidthPx,
-        drawProps.reticleBackgroundHeightPx
+        dimensions.reticleBackgroundWidthPx,
+        dimensions.reticleBackgroundHeightPx
     ).roundToIntSize()
 
-    val reticleInnerCircleLeftX = reticleBackgroundLeftX + drawProps.reticleRingWidthPx
-    val reticleInnerCircleTopY = reticleBackgroundTopY + drawProps.reticleRingWidthPx
-    val reticleInnerCircleTopLeft = Offset(reticleInnerCircleLeftX, reticleInnerCircleTopY).round()
+    val reticleInnerCircleTopLeft = Offset(
+        reticleInnerCircleCenter.x - dimensions.reticleInnerCircleSizePx / 2,
+        reticleInnerCircleCenter.y - dimensions.reticleInnerCircleSizePx / 2
+    )
     val reticleInnerCircleSize = Size(
-        drawProps.reticleInnerCircleSizePx,
-        drawProps.reticleInnerCircleSizePx
+        dimensions.reticleInnerCircleSizePx,
+        dimensions.reticleInnerCircleSizePx
     ).roundToIntSize()
-    val reticleInnerCircleCenter =
-        Offset(center.x, reticleInnerCircleTopY + drawProps.reticleInnerCircleSizePx / 2)
 
     // Calculate the size of one pixel from the source image in the destination magnifier
-    val magnifiedPatchNumPx = drawProps.magnifiedPatchNumPx
-    val magnifiedPixelSize = drawProps.reticleInnerCircleSizePx / magnifiedPatchNumPx
+    val magnifiedPatchNumPx = config.magnifiedPatchNumPx
+    val magnifiedPixelSize = dimensions.reticleInnerCircleSizePx / magnifiedPatchNumPx
     val centerPixelTopLeft = Offset(
         reticleInnerCircleCenter.x - magnifiedPixelSize / 2f,
         reticleInnerCircleCenter.y - magnifiedPixelSize / 2f
     )
 
     // 1) Draw background
-    drawImage(
-        image = drawProps.reticleBackgroundBitmap,
-        dstOffset = reticleBackgroundTopLeft,
-        dstSize = reticleBackgroundSize,
-        // Use same color filter as a11y scanner; apply beneath the source
-        colorFilter = PorterDuffColorFilter(
-            uiState.hoveredColor,
-            PorterDuff.Mode.SRC_IN
-        ).asComposeColorFilter()
-    )
+    rotate(
+        degrees = rotationDegrees,
+        pivot = reticleInnerCircleCenter
+    ) {
+        drawImage(
+            image = bitmaps.reticleBackgroundBitmap,
+            dstOffset = reticleBackgroundTopLeft.round(),
+            dstSize = reticleBackgroundSize,
+            // Use same color filter as a11y scanner; apply beneath the source
+            colorFilter = PorterDuffColorFilter(
+                uiState.hoveredColor,
+                PorterDuff.Mode.SRC_IN
+            ).asComposeColorFilter()
+        )
+    }
 
     // 2) Magnified Image (clipped to inner circle)
     val innerCirclePath = Path().apply {
         addOval(
             Rect(
                 center = reticleInnerCircleCenter,
-                radius = drawProps.reticleInnerCircleSizePx / 2
+                radius = dimensions.reticleInnerCircleSizePx / 2
             ),
         )
     }
@@ -379,8 +487,8 @@ private fun DrawScope.drawTouchscreenReticle(
         // (2a) Apply a base background color that is visible when our magnified patch is not full;
         // i.e. at edges where reticle will display a half patch
         drawCircle(
-            color = drawProps.containerColor,
-            radius = drawProps.reticleInnerCircleSizePx / 2f,
+            color = config.containerColor,
+            radius = dimensions.reticleInnerCircleSizePx / 2f,
             center = reticleInnerCircleCenter,
         )
         // (2b) Draw square patch
@@ -388,7 +496,7 @@ private fun DrawScope.drawTouchscreenReticle(
             image = screenshotBitmap,
             srcOffset = magnifiedPatchTopLeft,
             srcSize = magnifiedPatchSize,
-            dstOffset = reticleInnerCircleTopLeft,
+            dstOffset = reticleInnerCircleTopLeft.round(),
             dstSize = reticleInnerCircleSize,
             filterQuality = FilterQuality.None // remove blur
         )
@@ -396,11 +504,11 @@ private fun DrawScope.drawTouchscreenReticle(
 
     // 3) Inner circle outline
     drawCircle(
-        color = drawProps.googleGrey400,
-        radius = drawProps.reticleInnerCircleSizePx / 2f -
-                drawProps.reticleInnerOutlineStrokeWidthPx / 2f,
+        color = config.googleGrey400,
+        radius = dimensions.reticleInnerCircleSizePx / 2f -
+                dimensions.reticleInnerOutlineStrokeWidthPx / 2f,
         center = reticleInnerCircleCenter,
-        style = Stroke(drawProps.reticleInnerOutlineStrokeWidthPx)
+        style = Stroke(dimensions.reticleInnerOutlineStrokeWidthPx)
     )
 
     // 4) Center pixel highlight
@@ -418,15 +526,20 @@ private fun DrawScope.drawTouchscreenReticle(
     )
 
     // 6) Outermost reticle outline
-    drawImage(
-        image = drawProps.reticleOutlineBitmap,
-        dstOffset = reticleBackgroundTopLeft,
-        dstSize = reticleBackgroundSize
-    )
+    rotate(
+        degrees = rotationDegrees,
+        pivot = reticleInnerCircleCenter
+    ) {
+        drawImage(
+            image = bitmaps.reticleOutlineBitmap,
+            dstOffset = reticleBackgroundTopLeft.round(),
+            dstSize = reticleBackgroundSize
+        )
+    }
 
     // 7) Draggable handle
     drawImage(
-        image = drawProps.handleBitmap,
+        image = bitmaps.handleBitmap,
         dstOffset = handleTopLeft,
         dstSize = handleSize
     )
@@ -434,36 +547,36 @@ private fun DrawScope.drawTouchscreenReticle(
     // 8) Navigation arrows
     if (!uiState.isDragging) {
         val arcRadius =
-            ((drawProps.reticleInnerCircleSizePx + drawProps.reticleRingWidthPx) / 2).roundToInt()
+            ((dimensions.reticleInnerCircleSizePx + dimensions.reticleRingWidthPx) / 2).roundToInt()
         drawImage(
-            image = drawProps.arrowUpBitmap,
+            image = bitmaps.arrowUpBitmap,
             dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                 ReticleDirectionButton.UP,
-                drawProps.arrowUpBitmap.width / 2,
+                bitmaps.arrowUpBitmap.width / 2,
                 arcRadius
             ).round()
         )
         drawImage(
-            image = drawProps.arrowDownBitmap,
+            image = bitmaps.arrowDownBitmap,
             dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                 ReticleDirectionButton.DOWN,
-                drawProps.arrowDownBitmap.width / 2,
+                bitmaps.arrowDownBitmap.width / 2,
                 arcRadius
             ).round()
         )
         drawImage(
-            image = drawProps.arrowLeftBitmap,
+            image = bitmaps.arrowLeftBitmap,
             dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                 ReticleDirectionButton.LEFT,
-                drawProps.arrowLeftBitmap.width / 2,
+                bitmaps.arrowLeftBitmap.width / 2,
                 arcRadius
             ).round()
         )
         drawImage(
-            image = drawProps.arrowRightBitmap,
+            image = bitmaps.arrowRightBitmap,
             dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                 ReticleDirectionButton.RIGHT,
-                drawProps.arrowRightBitmap.width / 2,
+                bitmaps.arrowRightBitmap.width / 2,
                 arcRadius
             ).round()
         )
@@ -517,12 +630,14 @@ private fun getMoveSpeedRatioX(
     canvasBounds: Rect,
     screenshotWidth: Int,
     scaleFactor: Float,
+    reticleDirection: ReticleDirection,
 ): Float {
-    val reticleBounds = getReticleTotalBounds(canvasBounds.center, drawProps)
+    val reticleBounds =
+        getReticleTotalBounds(canvasBounds.center, drawProps.dimensions, reticleDirection)
     val reticleWidth = reticleBounds.width
     val canvasWidth = canvasBounds.width
     val displayedScreenshotWidth = screenshotWidth * scaleFactor
-    val minReticleToScreenBorderPaddingPx = drawProps.reticleToScreenBorderMinPadding
+    val minReticleToScreenBorderPaddingPx = drawProps.dimensions.reticleToScreenBorderMinPadding
 
     // For the below descriptions, "origin" refers to the center of the canvas.
 
@@ -556,19 +671,20 @@ private fun getMoveSpeedRatioY(
     drawProps: ReticleProps,
     canvasBounds: Rect,
     screenshotHeight: Int,
-    scaleFactor: Float,
+    scaleFactor: Float
 ): Float {
     val canvasTopY = canvasBounds.top
     val canvasBottomY = canvasBounds.bottom
     val displayedScreenshotHeight = screenshotHeight * scaleFactor
 
     // Help deal with exceeding line length
-    val minReticleToScreenBorderPaddingPx = drawProps.reticleToScreenBorderMinPadding
-    val reticleBackgroundHeightPx = drawProps.reticleBackgroundHeightPx
+    val minReticleToScreenBorderPaddingPx = drawProps.dimensions.reticleToScreenBorderMinPadding
+    val reticleBackgroundHeightPx = drawProps.dimensions.reticleBackgroundHeightPx
 
     // Analogous to reticleMoveX.
-    val handleTopY = canvasBounds.center.y - drawProps.handleHeightPx / 2f
-    val reticleBackgroundTopY = handleTopY - drawProps.handleMarginTopPx - reticleBackgroundHeightPx
+    val handleTopY = canvasBounds.center.y - drawProps.dimensions.handleHeightPx / 2f
+    val reticleBackgroundTopY =
+        handleTopY - drawProps.dimensions.handleMarginTopPx - reticleBackgroundHeightPx
 
     val screenshotMoveUpY = displayedScreenshotHeight / 2f
     val screenshotMoveDownY = displayedScreenshotHeight / 2f
@@ -584,7 +700,7 @@ private fun getMoveSpeedRatioY(
 
     // [available space for reticle to move down] = [half height] - [handle radius] - [pad]
     val reticleMoveDownY = (canvasBottomY - canvasBounds.center.y)
-    -(drawProps.handleWidthPx / 2f) - minReticleToScreenBorderPaddingPx
+    -(drawProps.dimensions.handleWidthPx / 2f) - minReticleToScreenBorderPaddingPx
     val moveRatioDownY =
         if (reticleMoveDownY > screenshotMoveDownY) {
             0f
@@ -619,60 +735,90 @@ private fun Offset.convertArrowPressToBitmapPosition(
     gesturePointerPosition: Offset,
     bitmapSize: IntSize,
     drawProps: ReticleProps,
+    angle: Float,
     moveAmountPx: Int = 1,
 ): Offset {
-    val innerCircleRadius = drawProps.reticleInnerCircleSizePx / 2f
+    val reticleInnerCircleCenter = getReticleInnerCircleCenter(
+        displayedPointerPosition,
+        drawProps.dimensions,
+        angle
+    )
+
+    val innerCircleRadius = drawProps.dimensions.reticleInnerCircleSizePx / 2f
     val placementRadius = (innerCircleRadius + ARROW_PADDING_PX).roundToInt()
-
-    val handleTopY = displayedPointerPosition.y - drawProps.handleHeightPx / 2
-
-    val reticleBackgroundBottomY = handleTopY - drawProps.handleMarginTopPx
-    val reticleBackgroundTopY = reticleBackgroundBottomY - drawProps.reticleBackgroundHeightPx
-
-    val reticleInnerCircleTopY = reticleBackgroundTopY + drawProps.reticleRingWidthPx
-    val reticleInnerCircleCenter =
-        Offset(
-            displayedPointerPosition.x,
-            reticleInnerCircleTopY + drawProps.reticleInnerCircleSizePx / 2
-        )
 
     val bitmapOffset = when {
         gesturePointerPosition.isWithinArrow(
             ReticleDirectionButton.UP,
-            drawProps.arrowUpBitmap,
+            drawProps.bitmaps.arrowUpBitmap,
             reticleInnerCircleCenter,
             placementRadius
         ) -> {
             Offset(0f, -moveAmountPx.toFloat())
         }
+
         gesturePointerPosition.isWithinArrow(
             ReticleDirectionButton.DOWN,
-            drawProps.arrowDownBitmap,
+            drawProps.bitmaps.arrowDownBitmap,
             reticleInnerCircleCenter,
             placementRadius
         ) -> {
             Offset(0f, moveAmountPx.toFloat())
         }
+
         gesturePointerPosition.isWithinArrow(
             ReticleDirectionButton.LEFT,
-            drawProps.arrowLeftBitmap,
+            drawProps.bitmaps.arrowLeftBitmap,
             reticleInnerCircleCenter,
             placementRadius
         ) -> {
             Offset(-moveAmountPx.toFloat(), 0f)
         }
+
         gesturePointerPosition.isWithinArrow(
             ReticleDirectionButton.RIGHT,
-            drawProps.arrowRightBitmap,
+            drawProps.bitmaps.arrowRightBitmap,
             reticleInnerCircleCenter,
             placementRadius
         ) -> {
             Offset(moveAmountPx.toFloat(), 0f)
-        } else -> { Offset.Zero }
+        }
+
+        else -> {
+            Offset.Zero
+        }
     }
     val newBitmapPosition = this + bitmapOffset
     return Offset(
         newBitmapPosition.x.coerceIn(0f, (bitmapSize.width - 1).toFloat()),
         newBitmapPosition.y.coerceIn(0f, (bitmapSize.height - 1).toFloat()),
     )
+}
+
+/**
+ * Calculates the center of the reticle's inner circle based on the handle's position and the
+ * reticle's angle.
+ */
+@VisibleForTesting
+fun getReticleInnerCircleCenter(
+    handleCenter: Offset,
+    dimensions: ReticleDimensions,
+    angle: Float
+): Offset {
+    // The fixed distance from the center of the handle to the center of the inner circle.
+    val originalReticleBackgroundTopY = (handleCenter.y - dimensions.handleHeightPx / 2) -
+            dimensions.handleMarginTopPx - dimensions.reticleBackgroundHeightPx
+    val originalReticleInnerCircleTopY =
+        originalReticleBackgroundTopY + dimensions.reticleRingWidthPx
+    val originalReticleInnerCircleCenterY = originalReticleInnerCircleTopY +
+            dimensions.reticleInnerCircleSizePx / 2
+    val distanceToCircle = handleCenter.y - originalReticleInnerCircleCenterY
+
+    // Calculate the position of the inner circle's center.
+    val angleInRadians = Math.toRadians(angle.toDouble())
+    val circleCenterX =
+        handleCenter.x + distanceToCircle * cos(angleInRadians).toFloat()
+    val circleCenterY =
+        handleCenter.y + distanceToCircle * sin(angleInRadians).toFloat()
+    return Offset(circleCenterX, circleCenterY)
 }
