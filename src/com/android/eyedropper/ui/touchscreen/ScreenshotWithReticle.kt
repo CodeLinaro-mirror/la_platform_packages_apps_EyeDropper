@@ -27,12 +27,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -62,7 +59,6 @@ import androidx.compose.ui.graphics.asComposeColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -89,15 +85,11 @@ import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
 import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.ui.utils.isWithinArrow
-import com.android.eyedropper.ui.utils.toPx
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-private const val SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR = 1.2f
 
 object ScreenshotWithReticleTestTags {
     const val CANVAS = "canvas"
@@ -107,10 +99,8 @@ object ScreenshotWithReticleTestTags {
  * Subcomponent of [TouchscreenMainScreen] which displays the cursor tracking graphic.
  *
  * This Composable displays/handles:
- * (1) The screenshot magnified by [SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR]
- * (2) The reticle which tracks the cursor
- * (3) Gliding the screenshot in the opposite direction of the reticle to preserve perceived drag
- *     while increasing true drag, allowing us to fully traverse the magnified screenshot.
+ * (1) The screenshot, mapped 1:1 to the screen pixels.
+ * (2) The reticle which tracks the cursor over the screenshot.
  *
  * This Composable is responding for updating `TouchscreenViewModel#bitmapPointerPosition`
  *
@@ -144,48 +134,12 @@ fun ScreenshotWithReticle(
                 "to draw the reticle, " + "but received ${imageBitmap.width}x${imageBitmap.height}"
     }
 
-    var initPositionSet by remember { mutableStateOf(false) }
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-
-    // Calculate inset pixel values
-    val systemBarInsets = WindowInsets.systemBars.asPaddingValues()
-    val topPaddingPx =
-        remember(systemBarInsets) { systemBarInsets.calculateTopPadding().toPx(density) }
-    val bottomPaddingPx =
-        remember(systemBarInsets) { systemBarInsets.calculateBottomPadding().toPx(density) }
-
-    // Define content bounds
-    val canvasBounds by derivedStateOf {
-        Rect(
-            0f,
-            topPaddingPx,
-            canvasSize.width.toFloat(),
-            canvasSize.height - bottomPaddingPx
-        )
-    }
-    val canvasCenter by derivedStateOf { canvasBounds.center }
-
-    var moveSpeedRatioX by remember { mutableStateOf(0f) }
-    var moveSpeedRatioY by remember { mutableStateOf(0f) }
-
-    var displayedPointerPosition by remember { mutableStateOf(canvasCenter) }
-    var displayedScreenshotCenter by remember { mutableStateOf(canvasCenter) }
-
-    val screenshotBounds by derivedStateOf {
-        val scaledWidth = imageBitmap.width * SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
-        val scaledHeight = imageBitmap.height * SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
-        Rect(
-            left = displayedScreenshotCenter.x - scaledWidth / 2,
-            top = displayedScreenshotCenter.y - scaledHeight / 2,
-            right = displayedScreenshotCenter.x + scaledWidth / 2,
-            bottom = displayedScreenshotCenter.y + scaledHeight / 2
-        )
+    val screenshotBounds = remember(imageBitmap) {
+        Rect(0f, 0f, imageBitmap.width.toFloat(), imageBitmap.height.toFloat())
     }
 
-    val reticleDirection by remember {
-        derivedStateOf {
-            getReticleDirection(displayedPointerPosition, screenshotBounds, drawProps.dimensions)
-        }
+    val reticleDirection by derivedStateOf {
+        getReticleDirection(bitmapPointerPosition, screenshotBounds, drawProps.dimensions)
     }
 
     val animatedAngle = remember { Animatable(reticleDirection.toAngle()) }
@@ -202,37 +156,8 @@ fun ScreenshotWithReticle(
         )
     }
 
-    /**
-     * Convenience local setter for [displayedPointerPosition] & [displayedScreenshotCenter].
-     *
-     * The core function that updates the position of the reticle and screenshot.
-     * For a given input drag `displayedDragAmountPx`, we implement:
-     *
-     * (1) Scale `displayedDragAmountPx` from "display space" down to "bitmap space".
-     * (2) Compute `newBitmapPosition` = old bitmap position + bitmapDragAmount
-     * (3) Compute `bitmapDelta` = newBitmapPosition - bitmap origin (center)
-     * (4) Scale `bitmapDelta` up to "display space", call this `displayedDelta`
-     * (5) Move:  reticle    ->  1/(1+R) * `displayedDelta` (from origin)
-     *            screenshot -> -R/(1+R) * `displayedDelta` (from origin),
-     *     where R is the move speed ratio along the respective axis.
-     */
-    fun syncDisplayPositionsToBitmapPosition(bitmapPosition: Offset, init: Boolean = false) {
-        if (init || bitmapPosition != bitmapPointerPosition) {
-            val newPositions = getUpdatedDisplayedPositions(
-                bitmapPosition = bitmapPosition,
-                canvasCenter = canvasCenter,
-                bitmapSize = bitmapSize,
-                moveSpeedRatioX = moveSpeedRatioX,
-                moveSpeedRatioY = moveSpeedRatioY,
-                scaleFactor = SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
-            )
-            displayedPointerPosition = newPositions.first
-            displayedScreenshotCenter = newPositions.second
-        }
-    }
-
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        handleCenter = displayedPointerPosition,
+        handleCenter = bitmapPointerPosition,
         dimensions = drawProps.dimensions,
         angle = animatedAngle.value
     )
@@ -245,28 +170,11 @@ fun ScreenshotWithReticle(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(ScreenshotWithReticleTestTags.CANVAS)
-                .onSizeChanged { size ->
-                    if (!initPositionSet) { // Init to center only first time
-                        canvasSize = size
-                        moveSpeedRatioX = getMoveSpeedRatioX(
-                            drawProps, canvasBounds,
-                            imageBitmap.width,
-                            SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR,
-                            reticleDirection
-                        )
-                        moveSpeedRatioY = getMoveSpeedRatioY(
-                            drawProps, canvasBounds,
-                            imageBitmap.height,
-                            SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR
-                        )
-                        initPositionSet = true
-                    }
-                }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { displayedOffset ->
                             val totalBounds = getReticleTotalBounds(
-                                displayedPointerPosition,
+                                bitmapPointerPosition,
                                 drawProps.dimensions,
                                 reticleDirection
                             )
@@ -283,7 +191,6 @@ fun ScreenshotWithReticle(
                                         bitmapSize,
                                     )
                                 viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                                syncDisplayPositionsToBitmapPosition(newBitmapPosition)
                             }
                         }
                     )
@@ -294,7 +201,6 @@ fun ScreenshotWithReticle(
                         onTap = { tapPosition -> // Move 1 pixel on tap
                             val newBitmapPosition =
                                 bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                                    displayedPointerPosition,
                                     tapPosition,
                                     bitmapSize,
                                     drawProps,
@@ -302,12 +208,10 @@ fun ScreenshotWithReticle(
                                     keyMoveAmountPx,
                                 )
                             viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                            syncDisplayPositionsToBitmapPosition(newBitmapPosition)
                         },
                         onLongPress = { pressPosition -> // Move greater amount on long press (not hold)
                             val newBitmapPosition =
                                 bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                                    displayedPointerPosition,
                                     pressPosition,
                                     bitmapSize,
                                     drawProps,
@@ -315,36 +219,22 @@ fun ScreenshotWithReticle(
                                     keyMoveAmountPx * LONG_PRESS_MOVE_PX,
                                 )
                             viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                            syncDisplayPositionsToBitmapPosition(newBitmapPosition)
                         }
                     )
                 }
         ) {
-            // (1) Block drawing until dependents of measure phase are initialized
-            if (canvasSize == IntSize.Zero) return@Canvas
-
-            // (2) Draw overlay components clipped to viewport.
-            // Need to do this b/c for some reason Drawscope#drawImage draws over parent inset padding
-            clipRect(
-                canvasBounds.left,
-                canvasBounds.top,
-                canvasBounds.right,
-                canvasBounds.bottom
-            ) {
-                drawScreenshot(
-                    screenshotBitmap = imageBitmap,
-                    center = displayedScreenshotCenter,
-                )
-                drawTouchscreenReticle(
-                    screenshotBitmap = imageBitmap,
-                    center = displayedPointerPosition,
-                    uiState = uiState,
-                    drawProps = drawProps,
-                    bitmapPointerPositionPx = bitmapPointerPosition,
-                    reticleInnerCircleCenter = reticleInnerCircleCenter, // Pass hoisted value
-                    reticleBackgroundColor = reticleBackgroundColor
-                )
-            }
+            drawScreenshot(
+                screenshotBitmap = imageBitmap,
+            )
+            drawTouchscreenReticle(
+                screenshotBitmap = imageBitmap,
+                center = bitmapPointerPosition,
+                uiState = uiState,
+                drawProps = drawProps,
+                bitmapPointerPositionPx = bitmapPointerPosition,
+                reticleInnerCircleCenter = reticleInnerCircleCenter, // Pass hoisted value
+                reticleBackgroundColor = reticleBackgroundColor
+            )
         }
 
         var controlsSize by remember { mutableStateOf(IntSize.Zero) }
@@ -363,11 +253,6 @@ fun ScreenshotWithReticle(
                     )
                 }
         )
-    }
-
-    // (3) Trigger initialization after Modifier#onSizeChanged, signifying measuring is done
-    LaunchedEffect(canvasSize) {
-        syncDisplayPositionsToBitmapPosition(bitmapPointerPosition, init = true)
     }
 }
 
@@ -500,21 +385,14 @@ fun getReticleDirection(
 }
 
 /**
- * Draw [screenshotBitmap] scaled by [scaleFactor] centered at [center].
+ * Draw [screenshotBitmap] at the top-left corner.
  */
 private fun DrawScope.drawScreenshot(
     screenshotBitmap: ImageBitmap,
-    center: Offset,
-    scaleFactor: Float = SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR,
 ) {
-    val scaledWidth = screenshotBitmap.width * scaleFactor
-    val scaledHeight = screenshotBitmap.height * scaleFactor
-    val dstTopLeft = Offset(center.x - scaledWidth / 2, center.y - scaledHeight / 2).round()
-    val dstSize = Size(scaledWidth, scaledHeight).roundToIntSize()
     drawImage(
         image = screenshotBitmap,
-        dstOffset = dstTopLeft,
-        dstSize = dstSize,
+        dstOffset = IntOffset.Zero,
     )
 }
 
@@ -712,142 +590,13 @@ private fun DrawScope.drawTouchscreenReticle(
 }
 
 /**
- * Map a given [bitmapPosition] in "bitmap space" to two new coordinates in "display space"
- * representing where the displayed reticle and displayed screenshot must move to center the
- * reticle at [bitmapPosition] in display space.
- */
-private fun getUpdatedDisplayedPositions(
-    bitmapPosition: Offset,
-    canvasCenter: Offset,
-    bitmapSize: IntSize,
-    moveSpeedRatioX: Float,
-    moveSpeedRatioY: Float,
-    scaleFactor: Float,
-): Pair<Offset, Offset> {
-    val totalBitmapDisplacement = Offset(
-        bitmapPosition.x - bitmapSize.width / 2f,
-        bitmapPosition.y - bitmapSize.height / 2f,
-    )
-    val totalDisplayDisplacement = totalBitmapDisplacement * scaleFactor
-
-    // Let Z = totalDisplayDisplacement, then we distribute this through proportioned contributions
-    // between pointerDelta and screenshotDelta.
-    // Let R = moveSpeedRatio -> Z * 1/(1+R) - -(Z * R/(1+R)) = Z
-    // TODO: b/438272016 - Movement speed not computed as intended
-    val pointerDelta = Offset(
-        totalDisplayDisplacement.x * (1 / (1 + moveSpeedRatioX)),
-        totalDisplayDisplacement.y * (1 / (1 + moveSpeedRatioY)),
-    )
-    val screenshotDelta = Offset(
-        -totalDisplayDisplacement.x * (moveSpeedRatioX / (1 + moveSpeedRatioX)),
-        -totalDisplayDisplacement.y * (moveSpeedRatioY / (1 + moveSpeedRatioY)),
-    )
-
-    val newDisplayedPointerPosition = canvasCenter + pointerDelta
-    val newDisplayedScreenshotCenter = canvasCenter + screenshotDelta
-
-    return Pair(newDisplayedPointerPosition, newDisplayedScreenshotCenter)
-}
-
-/**
- * Replica of `calculateMoveSpeedRatioHorizontally` from
- * `j/c/g/android/apps/accessibility/auditor/ui/picker/ScreenshotWithReticleFragment`.
- */
-private fun getMoveSpeedRatioX(
-    drawProps: ReticleProps,
-    canvasBounds: Rect,
-    screenshotWidth: Int,
-    scaleFactor: Float,
-    reticleDirection: ReticleDirection,
-): Float {
-    val reticleBounds =
-        getReticleTotalBounds(canvasBounds.center, drawProps.dimensions, reticleDirection)
-    val reticleWidth = reticleBounds.width
-    val canvasWidth = canvasBounds.width
-    val displayedScreenshotWidth = screenshotWidth * scaleFactor
-    val minReticleToScreenBorderPaddingPx = drawProps.dimensions.reticleToScreenBorderMinPadding
-
-    // For the below descriptions, "origin" refers to the center of the canvas.
-
-    // The amount of distance AVAILABLE to us as we drag a finger from the origin to screen edge.
-    // This is simply the radius of the canvas, but we limit its range to compensate for the
-    // width of the reticle itself. If we didn't, a portion of the reticle will escape the screen.
-    val reticleMoveX = (canvasWidth / 2f) - (reticleWidth / 2f) - minReticleToScreenBorderPaddingPx
-    // The amount of distance we NEED to cover from origin by the time our finger reaches screen edge.
-    // This is simply the radius of the displayed screenshot, because we need to pan it fast enough
-    // so that by the time we're at the screen edge, we've traversed the screenshot in its entirety.
-    val screenshotMoveX = displayedScreenshotWidth / 2
-    // If we have ample physical screen distance to traverse the width of the displayed screenshot,
-    // then we have no need to boost the speed the screenshot gets panned.
-
-    // Otherwise, then for every physical pixel we have, we need to cover more ground than 1 pixel
-    // so that we can make it across the entire screenshot just in time.
-    if (reticleMoveX > screenshotMoveX) {
-        return 0f
-    } else {
-        return (screenshotMoveX - reticleMoveX) / reticleMoveX
-    }
-}
-
-/**
- * Replica of `calculateMoveSpeedRatioVertically` from
- * `j/c/g/android/apps/accessibility/auditor/ui/picker/ScreenshotWithReticleFragment`.
- *
- * Comments are short, refer to getMoveSpeedRatioX for more detail.
- */
-private fun getMoveSpeedRatioY(
-    drawProps: ReticleProps,
-    canvasBounds: Rect,
-    screenshotHeight: Int,
-    scaleFactor: Float
-): Float {
-    val canvasTopY = canvasBounds.top
-    val canvasBottomY = canvasBounds.bottom
-    val displayedScreenshotHeight = screenshotHeight * scaleFactor
-
-    // Help deal with exceeding line length
-    val minReticleToScreenBorderPaddingPx = drawProps.dimensions.reticleToScreenBorderMinPadding
-    val reticleBackgroundHeightPx = drawProps.dimensions.reticleBackgroundHeightPx
-
-    // Analogous to reticleMoveX.
-    val handleTopY = canvasBounds.center.y - drawProps.dimensions.handleHeightPx / 2f
-    val reticleBackgroundTopY =
-        handleTopY - drawProps.dimensions.handleMarginTopPx - reticleBackgroundHeightPx
-
-    val screenshotMoveUpY = displayedScreenshotHeight / 2f
-    val screenshotMoveDownY = displayedScreenshotHeight / 2f
-
-    // [available space for reticle to move up] = [distance from reticle top edge to top] - [pad]
-    val reticleMoveUpY = (reticleBackgroundTopY - canvasTopY) - minReticleToScreenBorderPaddingPx
-    val moveRatioUpY =
-        if (reticleMoveUpY > screenshotMoveUpY) {
-            0f
-        } else {
-            (screenshotMoveUpY - reticleMoveUpY) / reticleMoveUpY
-        }
-
-    // [available space for reticle to move down] = [half height] - [handle radius] - [pad]
-    val reticleMoveDownY = (canvasBottomY - canvasBounds.center.y)
-    -(drawProps.dimensions.handleWidthPx / 2f) - minReticleToScreenBorderPaddingPx
-    val moveRatioDownY =
-        if (reticleMoveDownY > screenshotMoveDownY) {
-            0f
-        } else {
-            (screenshotMoveDownY - reticleMoveDownY) / reticleMoveDownY
-        }
-    // Account for asymmetry due to handle not being center of reticle
-    return max(moveRatioUpY, moveRatioDownY)
-}
-
-/**
  * Takes [this] + [displayedDelta] in display space and returns it as an offset in the bitmap space.
  */
 private fun Offset.convertDragToBitmapPosition(
     displayedDelta: Offset,
     bitmapSize: IntSize,
-    scaleFactor: Float = SCREENSHOT_IMAGE_VIEW_SCALE_FACTOR,
 ): Offset {
-    val newBitmapPosition = this + (displayedDelta / scaleFactor)
+    val newBitmapPosition = this + displayedDelta
     return Offset(
         newBitmapPosition.x.coerceIn(0f, (bitmapSize.width - 1).toFloat()),
         newBitmapPosition.y.coerceIn(0f, (bitmapSize.height - 1).toFloat()),
@@ -859,7 +608,6 @@ private fun Offset.convertDragToBitmapPosition(
  * correct direction, within the bitmap space.
  */
 private fun Offset.convertArrowPressToBitmapPosition(
-    displayedPointerPosition: Offset,
     gesturePointerPosition: Offset,
     bitmapSize: IntSize,
     drawProps: ReticleProps,
@@ -867,7 +615,7 @@ private fun Offset.convertArrowPressToBitmapPosition(
     moveAmountPx: Int = 1,
 ): Offset {
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        displayedPointerPosition,
+        this,
         drawProps.dimensions,
         angle
     )
