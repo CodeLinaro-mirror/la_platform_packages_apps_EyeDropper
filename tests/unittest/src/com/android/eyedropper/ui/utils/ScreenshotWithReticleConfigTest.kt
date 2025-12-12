@@ -17,100 +17,133 @@
 package com.android.eyedropper.ui.utils
 
 import androidx.compose.ui.geometry.Offset
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.geometry.Rect
 import com.android.eyedropper.ui.TestData
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
+import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(Enclosed::class)
 class ScreenshotWithReticleConfigTest {
 
-    @Test
-    fun reticleDirection_toAngle() {
-        assertThat(ReticleDirection.TOP.toAngle()).isEqualTo(-90f)
-        assertThat(ReticleDirection.TOP_RIGHT.toAngle()).isEqualTo(-45f)
-        assertThat(ReticleDirection.RIGHT.toAngle()).isEqualTo(0f)
-        assertThat(ReticleDirection.BOTTOM_RIGHT.toAngle()).isEqualTo(45f)
-        assertThat(ReticleDirection.BOTTOM.toAngle()).isEqualTo(90f)
-        assertThat(ReticleDirection.BOTTOM_LEFT.toAngle()).isEqualTo(135f)
-        assertThat(ReticleDirection.LEFT.toAngle()).isEqualTo(-180f)
-        assertThat(ReticleDirection.TOP_LEFT.toAngle()).isEqualTo(-135f)
+    @RunWith(Parameterized::class)
+    class ReticleDirectionTest(private val data: TestParams) {
+        data class TestParams(
+            val reticleDirection: ReticleDirection,
+            val expectedAngle: Float,
+            val expectedAngleInRadians: Double
+        )
+
+        @Test
+        fun testReticleDirection_toAngle() {
+            assertThat(data.reticleDirection.toAngle()).isEqualTo(data.expectedAngle)
+        }
+
+        @Test
+        fun testReticleDirection_toAngleInRadians() {
+            assertThat(data.reticleDirection.toAngleInRadians())
+                .isWithin(0.0001)
+                .of(data.expectedAngleInRadians)
+        }
+
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "{0}")
+            fun data(): List<TestParams> {
+                return listOf(
+                    TestParams(ReticleDirection.TOP, -90f, -1.5708),
+                    TestParams(ReticleDirection.TOP_RIGHT, -45f, -0.7854),
+                    TestParams(ReticleDirection.RIGHT, 0f, 0.0),
+                    TestParams(ReticleDirection.BOTTOM_RIGHT, 45f, 0.7854),
+                    TestParams(ReticleDirection.BOTTOM, 90f, 1.5708),
+                    TestParams(ReticleDirection.BOTTOM_LEFT, 135f, 2.3562),
+                    TestParams(ReticleDirection.LEFT, -180f, -3.1416),
+                    TestParams(ReticleDirection.TOP_LEFT, -135f, -2.3562)
+                )
+            }
+        }
     }
 
-    @Test
-    fun reticleDirection_toAngleInRadians() {
-        val tolerance = 0.0001
-        assertThat(ReticleDirection.TOP.toAngleInRadians()).isWithin(tolerance).of(-1.5708)
-        assertThat(ReticleDirection.TOP_RIGHT.toAngleInRadians()).isWithin(tolerance).of(-0.7854)
-        assertThat(ReticleDirection.RIGHT.toAngleInRadians()).isWithin(tolerance).of(0.0)
-        assertThat(ReticleDirection.BOTTOM_RIGHT.toAngleInRadians()).isWithin(tolerance).of(0.7854)
-        assertThat(ReticleDirection.BOTTOM.toAngleInRadians()).isWithin(tolerance).of(1.5708)
-        assertThat(ReticleDirection.BOTTOM_LEFT.toAngleInRadians()).isWithin(tolerance).of(2.3562)
-        assertThat(ReticleDirection.LEFT.toAngleInRadians()).isWithin(tolerance).of(-3.1416)
-        assertThat(ReticleDirection.TOP_LEFT.toAngleInRadians()).isWithin(tolerance).of(-2.3562)
+    @RunWith(Parameterized::class)
+    class GetReticleTotalBoundsTest(private val data: TestParams) {
+        data class TestParams(
+            val direction: ReticleDirection,
+            val expectedBounds: Rect
+        )
+
+        private val dimensions = TestData.reticleDimensions
+        private val center = Offset(500f, 500f)
+        private val tolerance = 0.01f
+
+        @Test
+        fun testGetReticleTotalBounds() {
+            val bounds = getReticleTotalBounds(center, dimensions, data.direction)
+            assertThat(bounds.left).isWithin(tolerance).of(data.expectedBounds.left)
+            assertThat(bounds.top).isWithin(tolerance).of(data.expectedBounds.top)
+            assertThat(bounds.right).isWithin(tolerance).of(data.expectedBounds.right)
+            assertThat(bounds.bottom).isWithin(tolerance).of(data.expectedBounds.bottom)
+        }
+
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "{0}")
+            fun data(): List<TestParams> {
+                return listOf(
+                    TestParams(ReticleDirection.TOP, Rect(400f, 230f, 600f, 550f)),
+                    TestParams(ReticleDirection.TOP_RIGHT, Rect(450f, 279.79f, 720.21f, 550f)),
+                    TestParams(ReticleDirection.RIGHT, Rect(450f, 400f, 770f, 600f)),
+                    TestParams(
+                        ReticleDirection.BOTTOM_RIGHT,
+                        Rect(450f, 450f, 720.21f, 720.21f)
+                    ),
+                    TestParams(ReticleDirection.BOTTOM, Rect(400f, 450f, 600f, 770f)),
+                    TestParams(
+                        ReticleDirection.BOTTOM_LEFT,
+                        Rect(279.79f, 450f, 550f, 720.21f)
+                    ),
+                    TestParams(ReticleDirection.LEFT, Rect(230f, 400f, 550f, 600f)),
+                    TestParams(ReticleDirection.TOP_LEFT, Rect(279.79f, 279.79f, 550f, 550f))
+                )
+            }
+        }
     }
 
-    @Test
-    fun testGetReticleTotalBounds() {
-        val dimensions = TestData.reticleDimensions
-        val center = Offset(500f, 500f)
-        val tolerance = 0.01f
+    @RunWith(Parameterized::class)
+    class CalculateShortestAngleDifferenceTest(private val data: TestParams) {
+        data class TestParams(
+            val currentAngle: Float,
+            val targetAngle: Float,
+            val expectedDifference: Float
+        )
 
-        var direction = ReticleDirection.TOP
-        var bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(400f)
-        assertThat(bounds.top).isWithin(tolerance).of(230f)
-        assertThat(bounds.right).isWithin(tolerance).of(600f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(550f)
+        @Test
+        fun testCalculateShortestAngleDifference() {
+            val difference = calculateShortestAngleDifference(data.currentAngle, data.targetAngle)
+            assertThat(difference).isWithin(0.01f).of(data.expectedDifference)
+        }
 
-        direction = ReticleDirection.TOP_RIGHT
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(450f)
-        assertThat(bounds.top).isWithin(tolerance).of(279.79f)
-        assertThat(bounds.right).isWithin(tolerance).of(720.21f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(550f)
-
-        direction = ReticleDirection.RIGHT
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(450f)
-        assertThat(bounds.top).isWithin(tolerance).of(400f)
-        assertThat(bounds.right).isWithin(tolerance).of(770f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(600f)
-
-        direction = ReticleDirection.BOTTOM_RIGHT
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(450f)
-        assertThat(bounds.top).isWithin(tolerance).of(450f)
-        assertThat(bounds.right).isWithin(tolerance).of(720.21f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(720.21f)
-
-        direction = ReticleDirection.BOTTOM
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(400f)
-        assertThat(bounds.top).isWithin(tolerance).of(450f)
-        assertThat(bounds.right).isWithin(tolerance).of(600f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(770f)
-
-        direction = ReticleDirection.BOTTOM_LEFT
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(279.79f)
-        assertThat(bounds.top).isWithin(tolerance).of(450f)
-        assertThat(bounds.right).isWithin(tolerance).of(550f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(720.21f)
-
-        direction = ReticleDirection.LEFT
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(230f)
-        assertThat(bounds.top).isWithin(tolerance).of(400f)
-        assertThat(bounds.right).isWithin(tolerance).of(550f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(600f)
-
-        direction = ReticleDirection.TOP_LEFT
-        bounds = getReticleTotalBounds(center, dimensions, direction)
-        assertThat(bounds.left).isWithin(tolerance).of(279.79f)
-        assertThat(bounds.top).isWithin(tolerance).of(279.79f)
-        assertThat(bounds.right).isWithin(tolerance).of(550f)
-        assertThat(bounds.bottom).isWithin(tolerance).of(550f)
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "from {0} to {1}")
+            fun data(): List<TestParams> {
+                return listOf(
+                    // Positive rotation
+                    TestParams(0f, 90f, 90f),
+                    // Negative rotation
+                    TestParams(90f, 0f, -90f),
+                    // Wrapping around 360
+                    TestParams(350f, 10f, 20f),
+                    // Wrapping around 0
+                    TestParams(10f, 350f, -20f),
+                    // No rotation
+                    TestParams(45f, 45f, 0f),
+                    // 180 degree rotation
+                    TestParams(0f, 180f, -180f),
+                    TestParams(180f, 0f, -180f)
+                )
+            }
+        }
     }
 }
