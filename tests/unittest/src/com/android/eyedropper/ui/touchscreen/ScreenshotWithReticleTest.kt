@@ -16,17 +16,111 @@
 
 package com.android.eyedropper.ui.touchscreen
 
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.eyedropper.ui.utils.ReticleDimensions
+import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 @RunWith(AndroidJUnit4::class)
 class ScreenshotWithReticleTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val mockSendColorResult = mock<() -> Unit>()
+    private val mockSendAbortResult = mock<() -> Unit>()
+    private val testBitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+    private val testImageBitmap = testBitmap.asImageBitmap()
+    private val imageBitmapStateFlow = MutableStateFlow<ImageBitmap?>(testImageBitmap)
+    private val pointerPositionStateFlow = MutableStateFlow(Offset(500f, 500f))
+    private val uiStateStateFlow = MutableStateFlow(TouchscreenReticleState())
+    private val mockViewModel = mock<TouchscreenViewModel> {
+        on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
+        on { uiState } doReturn uiStateStateFlow.asStateFlow()
+        on { bitmapPointerPosition } doReturn pointerPositionStateFlow.asStateFlow()
+        on { sendColorResult } doReturn mockSendColorResult
+        on { sendAbortResult } doReturn mockSendAbortResult
+    }
+
+    @Before
+    fun setup() {
+        val mockOnColorSelected = mock<(Int) -> Unit>()
+        val mockOnAbort = mock<() -> Unit>()
+        mockViewModel.initialize(
+            bitmap = testBitmap,
+            onColorSelected = mockOnColorSelected,
+            onSelectionCanceled = mockOnAbort,
+        )
+    }
+
+    @Test
+    fun screenshotWithReticle_controlBar_selectClicked() {
+        composeTestRule.setContent {
+            ScreenshotWithReticle(viewModel = mockViewModel)
+        }
+        composeTestRule.onNodeWithContentDescription("Apply").performClick()
+        verify(mockViewModel.sendColorResult)?.invoke()
+    }
+
+    @Test
+    fun screenshotWithReticle_controlBar_cancelClicked() {
+        composeTestRule.setContent {
+            ScreenshotWithReticle(viewModel = mockViewModel)
+        }
+        composeTestRule.onNodeWithContentDescription("Cancel").performClick()
+        verify(mockViewModel.sendAbortResult)?.invoke()
+    }
+
+    @Test
+    fun testCalculateControlsOffset() {
+        val dimensions = TestData.reticleDimensions
+        val reticleInnerCircleCenter = Offset(500f, 500f)
+        val controlsSize = IntSize(100, 40)
+
+        // Scenario 1: Reticle direction is BOTTOM_LEFT (controls should be positioned BELOW)
+        val offsetBelow = calculateControlsOffset(
+            reticleDirection = ReticleDirection.BOTTOM_LEFT,
+            reticleInnerCircleCenter = reticleInnerCircleCenter,
+            controlsSize = controlsSize,
+            dimensions = dimensions
+        )
+        val expectedYBelow = reticleInnerCircleCenter.y +
+                (dimensions.reticleInnerCircleSizePx / 2) +
+                dimensions.controlPanelVerticalOffsetPx
+        assertThat(offsetBelow.y).isAtLeast(expectedYBelow.roundToInt())
+
+        // Scenario 2: Reticle direction is TOP (controls should be positioned ABOVE)
+        val offsetAbove = calculateControlsOffset(
+            reticleDirection = ReticleDirection.TOP,
+            reticleInnerCircleCenter = reticleInnerCircleCenter,
+            controlsSize = controlsSize,
+            dimensions = dimensions
+        )
+        val expectedYAbove = reticleInnerCircleCenter.y -
+                (dimensions.reticleInnerCircleSizePx / 2) -
+                controlsSize.height -
+                dimensions.controlPanelVerticalOffsetPx
+        assertThat(offsetAbove.y).isAtMost(expectedYAbove.roundToInt())
+    }
 
     @Test
     fun testCalculateShortestAngleDifference() {
@@ -47,20 +141,7 @@ class ScreenshotWithReticleTest {
 
     @Test
     fun testGetReticleInnerCircleCenter() {
-        val dimensions = ReticleDimensions(
-            handleHeightPx = 100f,
-            handleMarginTopPx = 20f,
-            reticleBackgroundHeightPx = 200f,
-            reticleRingWidthPx = 10f,
-            reticleInnerCircleSizePx = 50f,
-            // Dummy values for unused properties
-            reticleBackgroundWidthPx = 0f,
-            handleMarginBottomPx = 0f,
-            handleWidthPx = 0f,
-            reticleInnerOutlineStrokeWidthPx = 0f,
-            reticleToScreenBorderMinPadding = 0f,
-        )
-
+        val dimensions = TestData.reticleDimensions
         val center = Offset(500f, 500f)
         val tolerance = 0.01f
 
@@ -123,20 +204,7 @@ class ScreenshotWithReticleTest {
 
     @Test
     fun testGetReticleDirection() {
-        val dimensions = ReticleDimensions(
-            handleHeightPx = 100f,
-            handleMarginTopPx = 20f,
-            reticleBackgroundHeightPx = 200f,
-            handleWidthPx = 100f,
-            reticleBackgroundWidthPx = 200f,
-            // Dummy values for unused properties
-            reticleRingWidthPx = 0f,
-            reticleInnerCircleSizePx = 0f,
-            handleMarginBottomPx = 0f,
-            reticleInnerOutlineStrokeWidthPx = 0f,
-            reticleToScreenBorderMinPadding = 0f,
-        )
-
+        val dimensions = TestData.reticleDimensions
         val referenceBounds = Rect(0f, 0f, 1000f, 1000f) // 1000x1000 screen
 
         // Test corners

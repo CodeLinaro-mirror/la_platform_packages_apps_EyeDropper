@@ -18,6 +18,7 @@ package com.android.eyedropper.ui.utils
 
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.eyedropper.ui.TestData
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,20 +53,7 @@ class ScreenshotWithReticleConfigTest {
 
     @Test
     fun testGetReticleTotalBounds() {
-        val dimensions = ReticleDimensions(
-            handleHeightPx = 100f,
-            handleMarginTopPx = 20f,
-            reticleBackgroundHeightPx = 200f,
-            handleWidthPx = 100f,
-            reticleBackgroundWidthPx = 200f,
-            // Dummy values for unused properties
-            reticleRingWidthPx = 0f,
-            reticleInnerCircleSizePx = 0f,
-            handleMarginBottomPx = 0f,
-            reticleInnerOutlineStrokeWidthPx = 0f,
-            reticleToScreenBorderMinPadding = 0f,
-        )
-
+        val dimensions = TestData.reticleDimensions
         val center = Offset(500f, 500f)
         val tolerance = 0.01f
 

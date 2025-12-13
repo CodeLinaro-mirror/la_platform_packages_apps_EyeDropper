@@ -53,5 +53,6 @@
     <dimen name="button_group_vertical_padding_bottom">10dp</dimen>
 
     <dimen name="reticle_to_screen_border_min_padding">5dp</dimen>
+    <dimen name="control_panel_vertical_offset">32dp</dimen>
 
 </resources>
