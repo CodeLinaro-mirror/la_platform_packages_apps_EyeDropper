@@ -16,6 +16,7 @@
 
 package com.android.eyedropper.ui.utils
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
@@ -29,17 +30,51 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.android.eyedropper.R
 import com.android.eyedropper.ui.utils.ComposableDrawableLoader.drawableToBitmap
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 const val ARROW_PADDING_PX = 20f // Distance from inner circle edge to arrow center
 const val ARROW_TOUCH_SLOP_PX = 12f // Expand touch target for easier tapping
 const val LONG_PRESS_MOVE_PX = 10
 
+/**
+ * The direction of the reticle relative to the handle.
+ */
+enum class ReticleDirection {
+    TOP,
+    TOP_LEFT,
+    TOP_RIGHT,
+    LEFT,
+    RIGHT,
+    BOTTOM,
+    BOTTOM_LEFT,
+    BOTTOM_RIGHT;
+
+    fun toAngle(): Float {
+        return when (this) {
+            TOP -> -90f
+            TOP_LEFT -> -135f
+            TOP_RIGHT -> -45f
+            LEFT -> -180f
+            RIGHT -> 0f
+            BOTTOM -> 90f
+            BOTTOM_LEFT -> 135f
+            BOTTOM_RIGHT -> 45f
+        }
+    }
+
+    fun toAngleInRadians(): Double {
+        return Math.toRadians(toAngle().toDouble())
+    }
+}
+
 enum class ReticleDirectionButton {
     UP, DOWN, LEFT, RIGHT
 }
 
-// Data class to hold pre-loaded resources and pixel dimensions
-data class ReticleProps(
+data class ReticleBitmaps(
     val reticleBackgroundBitmap: ImageBitmap,
     val reticleOutlineBitmap: ImageBitmap,
     val handleBitmap: ImageBitmap,
@@ -47,6 +82,9 @@ data class ReticleProps(
     val arrowDownBitmap: ImageBitmap,
     val arrowLeftBitmap: ImageBitmap,
     val arrowRightBitmap: ImageBitmap,
+)
+
+data class ReticleDimensions(
     val reticleBackgroundWidthPx: Float,
     val reticleBackgroundHeightPx: Float,
     val reticleInnerCircleSizePx: Float,
@@ -55,12 +93,22 @@ data class ReticleProps(
     val handleMarginBottomPx: Float,
     val handleWidthPx: Float,
     val handleHeightPx: Float,
-    val googleGrey400: Color,
-    val containerColor: Color,
     val reticleInnerOutlineStrokeWidthPx: Float,
     val reticleToScreenBorderMinPadding: Float,
+)
+
+data class ReticleConfig(
     val magnifiedPatchNumPx: Int,
     val keyMoveAmountPx: Int,
+    val googleGrey400: Color,
+    val containerColor: Color,
+)
+
+// Data class to hold pre-loaded resources and pixel dimensions
+data class ReticleProps(
+    val bitmaps: ReticleBitmaps,
+    val dimensions: ReticleDimensions,
+    val config: ReticleConfig,
 )
 
 // Composable to load and remember ReticleDrawData
@@ -111,32 +159,33 @@ fun getReticleDrawProps(density: Density): ReticleProps {
 
     return remember(density) {
         ReticleProps(
-            reticleBackgroundBitmap = reticleBackgroundBitmap,
-            reticleOutlineBitmap = reticleOutlineBitmap,
-            handleBitmap = handleBitmap,
-            arrowUpBitmap = arrowUpBitmap,
-            arrowDownBitmap = arrowDownBitmap,
-            arrowLeftBitmap = arrowLeftBitmap,
-            arrowRightBitmap = arrowRightBitmap,
-
-            reticleBackgroundWidthPx = reticleBackgroundWidthPx,
-            reticleBackgroundHeightPx = reticleBackgroundHeightPx,
-
-            reticleInnerCircleSizePx = reticleInnerCircleSizePx,
-            reticleInnerOutlineStrokeWidthPx = reticleInnerOutlineStrokeWidthPx,
-            reticleRingWidthPx = reticleRingWidthPx,
-            magnifiedPatchNumPx = magnifiedPatchNumPx,
-
-            handleMarginTopPx = handleMarginTopPx,
-            handleMarginBottomPx = handleMarginBottomPx,
-            handleWidthPx = handleWidthPx,
-            handleHeightPx = handleHeightPx,
-
-            googleGrey400 = googleGrey400,
-            containerColor = containerColor,
-
-            reticleToScreenBorderMinPadding = reticleToScreenBorderMinPadding,
-            keyMoveAmountPx = keyMoveAmountPx,
+            bitmaps = ReticleBitmaps(
+                reticleBackgroundBitmap = reticleBackgroundBitmap,
+                reticleOutlineBitmap = reticleOutlineBitmap,
+                handleBitmap = handleBitmap,
+                arrowUpBitmap = arrowUpBitmap,
+                arrowDownBitmap = arrowDownBitmap,
+                arrowLeftBitmap = arrowLeftBitmap,
+                arrowRightBitmap = arrowRightBitmap,
+            ),
+            dimensions = ReticleDimensions(
+                reticleBackgroundWidthPx = reticleBackgroundWidthPx,
+                reticleBackgroundHeightPx = reticleBackgroundHeightPx,
+                reticleInnerCircleSizePx = reticleInnerCircleSizePx,
+                reticleInnerOutlineStrokeWidthPx = reticleInnerOutlineStrokeWidthPx,
+                reticleRingWidthPx = reticleRingWidthPx,
+                handleMarginTopPx = handleMarginTopPx,
+                handleMarginBottomPx = handleMarginBottomPx,
+                handleWidthPx = handleWidthPx,
+                handleHeightPx = handleHeightPx,
+                reticleToScreenBorderMinPadding = reticleToScreenBorderMinPadding,
+            ),
+            config = ReticleConfig(
+                magnifiedPatchNumPx = magnifiedPatchNumPx,
+                keyMoveAmountPx = keyMoveAmountPx,
+                googleGrey400 = googleGrey400,
+                containerColor = containerColor,
+            )
         )
     }
 }
@@ -144,17 +193,44 @@ fun getReticleDrawProps(density: Density): ReticleProps {
 /**
  * Get coordinates for the rectangular bounding box around the reticle at [displayedPointerPosition]
  */
-fun getReticleTotalBounds(displayedPointerPosition: Offset, drawProps: ReticleProps): Rect {
-    val handleTopY = displayedPointerPosition.y - drawProps.handleHeightPx / 2f
-    val reticleBackgroundTopY = handleTopY - drawProps.handleMarginBottomPx -
-            drawProps.handleMarginTopPx - drawProps.reticleBackgroundHeightPx
+@VisibleForTesting
+fun getReticleTotalBounds(
+    displayedPointerPosition: Offset,
+    dimensions: ReticleDimensions,
+    reticleDirection: ReticleDirection
+): Rect {
+    val handleBounds = Rect(
+        left = displayedPointerPosition.x - dimensions.handleWidthPx / 2,
+        top = displayedPointerPosition.y - dimensions.handleHeightPx / 2,
+        right = displayedPointerPosition.x + dimensions.handleWidthPx / 2,
+        bottom = displayedPointerPosition.y + dimensions.handleHeightPx / 2
+    )
 
-    val left = displayedPointerPosition.x - drawProps.reticleBackgroundWidthPx / 2f
-    val right = displayedPointerPosition.x + drawProps.reticleBackgroundWidthPx / 2f
-    val top = reticleBackgroundTopY
-    val bottom = displayedPointerPosition.y + drawProps.handleHeightPx / 2f
+    val angle = reticleDirection.toAngleInRadians()
 
-    return Rect(left, top, right, bottom)
+    val distanceFromHandle = dimensions.handleHeightPx / 2 + dimensions.handleMarginTopPx +
+            dimensions.reticleBackgroundHeightPx / 2
+
+    val reticleCenterX =
+        displayedPointerPosition.x +
+                (distanceFromHandle * cos(angle)).toFloat()
+    val reticleCenterY =
+        displayedPointerPosition.y +
+                (distanceFromHandle * sin(angle)).toFloat()
+
+    val reticleBounds = Rect(
+        left = reticleCenterX - dimensions.reticleBackgroundWidthPx / 2,
+        top = reticleCenterY - dimensions.reticleBackgroundHeightPx / 2,
+        right = reticleCenterX + dimensions.reticleBackgroundWidthPx / 2,
+        bottom = reticleCenterY + dimensions.reticleBackgroundHeightPx / 2
+    )
+
+    return Rect(
+        left = min(handleBounds.left, reticleBounds.left),
+        top = min(handleBounds.top, reticleBounds.top),
+        right = max(handleBounds.right, reticleBounds.right),
+        bottom = max(handleBounds.bottom, reticleBounds.bottom)
+    )
 }
 
 /**
