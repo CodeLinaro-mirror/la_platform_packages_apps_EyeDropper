@@ -77,13 +77,10 @@ class TouchscreenViewModel @Inject constructor(
     fun updateHoveredColor(x: Float, y: Float) {
         val currBitmap = androidBitmap ?: return
         var colorInt = Color.WHITE
-        if (uiState.value.isDragging) {
-            if (x.roundToInt() in 0..<currBitmap.width &&
-                y.roundToInt() in 0..<currBitmap.height
-            ) {
-                colorInt = currBitmap.getPixel(x.roundToInt(), y.roundToInt())
-                _uiState.value.hoveredColor = colorInt
-            }
+        if (x.roundToInt() in 0..<currBitmap.width &&
+            y.roundToInt() in 0..<currBitmap.height
+        ) {
+            colorInt = currBitmap.getPixel(x.roundToInt(), y.roundToInt())
         }
         updateHoveredColor(colorInt)
     }

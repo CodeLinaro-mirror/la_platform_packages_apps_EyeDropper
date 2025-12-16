@@ -95,6 +95,7 @@ data class ReticleDimensions(
     val handleHeightPx: Float,
     val reticleInnerOutlineStrokeWidthPx: Float,
     val reticleToScreenBorderMinPadding: Float,
+    val controlPanelVerticalOffsetPx: Float,
 )
 
 data class ReticleConfig(
@@ -156,6 +157,9 @@ fun getReticleDrawProps(density: Density): ReticleProps {
         R.dimen.reticle_to_screen_border_min_padding
     ).toPx(density)
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px)
+    val controlPanelVerticalOffsetPx = dimensionResource(
+        R.dimen.control_panel_vertical_offset
+    ).toPx(density)
 
     return remember(density) {
         ReticleProps(
@@ -179,6 +183,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 handleWidthPx = handleWidthPx,
                 handleHeightPx = handleHeightPx,
                 reticleToScreenBorderMinPadding = reticleToScreenBorderMinPadding,
+                controlPanelVerticalOffsetPx = controlPanelVerticalOffsetPx,
             ),
             config = ReticleConfig(
                 magnifiedPatchNumPx = magnifiedPatchNumPx,

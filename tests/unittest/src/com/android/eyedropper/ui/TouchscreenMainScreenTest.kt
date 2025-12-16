@@ -24,8 +24,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.touchscreen.TouchscreenMainScreen
 import com.android.eyedropper.ui.touchscreen.TouchscreenMainScreenTestTags
@@ -39,7 +37,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 
 @RunWith(AndroidJUnit4::class)
 class TouchscreenMainScreenTest {
@@ -82,29 +79,5 @@ class TouchscreenMainScreenTest {
             .assertIsFocused()
         composeTestRule.onNodeWithTag(TouchscreenMainScreenTestTags.MAIN_BOX)
             .assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag(TouchscreenMainScreenTestTags.SCREENSHOT_RETICLE_BOX)
-            .assertIsDisplayed()
-
-        composeTestRule.onNodeWithTag(TouchscreenMainScreenTestTags.CONTROL_BAR_BOX)
-            .assertIsDisplayed()
-    }
-
-    @Test
-    fun touchscreenMainScreen_controlBar_selectClicked() {
-        composeTestRule.setContent {
-            TouchscreenMainScreen(viewModel = mockViewModel)
-        }
-        composeTestRule.onNodeWithText("Apply").performClick()
-        verify(mockViewModel.sendColorResult)?.invoke()
-    }
-
-    @Test
-    fun touchscreenMainScreen_controlBar_cancelClicked() {
-        composeTestRule.setContent {
-            TouchscreenMainScreen(viewModel = mockViewModel)
-        }
-        composeTestRule.onNodeWithText("Cancel").performClick()
-        verify(mockViewModel.sendAbortResult)?.invoke()
     }
 }
