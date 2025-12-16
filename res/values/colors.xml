@@ -7,7 +7,6 @@
     <color name="quantum_grey200">#eeeeee</color>
     <color name="google_default_color_on_surface_disabled">#603c4043</color>
     <color name= "screenshot_image_view_container_bg_color">@color/quantum_grey200</color>
-    <color name= "reticle_bg_color">@android:color/white</color>
     <color name= "pixel_move_button_icon_tint_color">@android:color/black</color>
     <color name= "pixel_move_button_icon_disabled_tint_color">@color/google_default_color_on_surface_disabled</color>
 

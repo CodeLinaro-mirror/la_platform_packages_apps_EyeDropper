@@ -20,16 +20,18 @@ import com.android.eyedropper.ui.utils.ReticleDimensions
 
 object TestData {
     val reticleDimensions = ReticleDimensions(
-        handleHeightPx = 100f,
+        reticleHandleSizePx = 100f,
         handleMarginTopPx = 20f,
-        reticleBackgroundHeightPx = 200f,
         reticleRingWidthPx = 10f,
         reticleInnerCircleSizePx = 50f,
         controlPanelVerticalOffsetPx = 15f,
         reticleBackgroundWidthPx = 200f,
-        handleMarginBottomPx = 0f,
-        handleWidthPx = 100f,
-        reticleInnerOutlineStrokeWidthPx = 0f,
-        reticleToScreenBorderMinPadding = 0f
+        reticleBackgroundLargeCornerRadius = 80f,
+        reticleBackgroundSmallCornerRadius = 20f,
+        reticleInnerCircleOutlineWidth = 12f,
+        reticlePixelBorderWidth = 0.48f,
+        reticleCenterPixelHighlightCornerRadius = 2f,
+        reticleCenterPixelHighlightStrokeWidth = 4f,
+        reticleHandleStrokeWidth = 4f,
     )
 }

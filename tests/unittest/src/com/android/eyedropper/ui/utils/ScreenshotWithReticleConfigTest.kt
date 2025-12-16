@@ -70,16 +70,16 @@ class ScreenshotWithReticleConfigTest {
     class GetReticleTotalBoundsTest(private val data: TestParams) {
         data class TestParams(
             val direction: ReticleDirection,
+            val center: Offset,
             val expectedBounds: Rect
         )
 
         private val dimensions = TestData.reticleDimensions
-        private val center = Offset(500f, 500f)
         private val tolerance = 0.01f
 
         @Test
         fun testGetReticleTotalBounds() {
-            val bounds = getReticleTotalBounds(center, dimensions, data.direction)
+            val bounds = getReticleTotalBounds(data.center, dimensions, data.direction)
             assertThat(bounds.left).isWithin(tolerance).of(data.expectedBounds.left)
             assertThat(bounds.top).isWithin(tolerance).of(data.expectedBounds.top)
             assertThat(bounds.right).isWithin(tolerance).of(data.expectedBounds.right)
@@ -87,24 +87,41 @@ class ScreenshotWithReticleConfigTest {
         }
 
         companion object {
+            private val center = Offset(500f, 500f)
+
             @JvmStatic
             @Parameterized.Parameters(name = "{0}")
             fun data(): List<TestParams> {
                 return listOf(
-                    TestParams(ReticleDirection.TOP, Rect(400f, 230f, 600f, 550f)),
-                    TestParams(ReticleDirection.TOP_RIGHT, Rect(450f, 279.79f, 720.21f, 550f)),
-                    TestParams(ReticleDirection.RIGHT, Rect(450f, 400f, 770f, 600f)),
+                    TestParams(ReticleDirection.TOP, center, Rect(400f, 230f, 600f, 550f)),
+                    TestParams(
+                        ReticleDirection.TOP_RIGHT,
+                        center,
+                        Rect(450f, 279.79f, 720.21f, 550f)
+                    ),
+                    TestParams(ReticleDirection.RIGHT, center, Rect(450f, 400f, 770f, 600f)),
                     TestParams(
                         ReticleDirection.BOTTOM_RIGHT,
+                        center,
                         Rect(450f, 450f, 720.21f, 720.21f)
                     ),
-                    TestParams(ReticleDirection.BOTTOM, Rect(400f, 450f, 600f, 770f)),
+                    TestParams(ReticleDirection.BOTTOM, center, Rect(400f, 450f, 600f, 770f)),
                     TestParams(
                         ReticleDirection.BOTTOM_LEFT,
+                        center,
                         Rect(279.79f, 450f, 550f, 720.21f)
                     ),
-                    TestParams(ReticleDirection.LEFT, Rect(230f, 400f, 550f, 600f)),
-                    TestParams(ReticleDirection.TOP_LEFT, Rect(279.79f, 279.79f, 550f, 550f))
+                    TestParams(ReticleDirection.LEFT, center, Rect(230f, 400f, 550f, 600f)),
+                    TestParams(
+                        ReticleDirection.TOP_LEFT,
+                        center,
+                        Rect(279.79f, 279.79f, 550f, 550f)
+                    ),
+                    TestParams(
+                        ReticleDirection.TOP,
+                        Offset(0f, 0f),
+                        Rect(-100f, -270f, 100f, 50f)
+                    )
                 )
             }
         }
