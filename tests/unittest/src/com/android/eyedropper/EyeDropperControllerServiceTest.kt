@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.eyedropper.desktop
+package com.android.eyedropper
 
 import android.content.Intent
 import android.graphics.Bitmap
@@ -31,6 +31,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.ServiceTestRule
+import com.android.eyedropper.desktop.DesktopInputDeviceListener
 import com.android.eyedropper.di.MainThreadHandlerModule
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.ScreenCaptureHelper
@@ -43,6 +44,7 @@ import dagger.hilt.android.testing.UninstallModules
 import java.util.concurrent.TimeoutException
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -56,14 +58,14 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 
 /**
- * Test class for [DesktopControllerService]
+ * Test class for [EyeDropperControllerService]
  *
- * Usage: atest EyeDropperUnitTests:DesktopControllerTest
+ * Usage: atest EyeDropperUnitTests:EyeDropperControllerServiceTest
  */
 @UninstallModules(MainThreadHandlerModule::class)
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
-class DesktopControllerServiceTest {
+class EyeDropperControllerServiceTest {
 
     @get:Rule(order = 0) val hiltRule = HiltAndroidRule(this)
     @get:Rule(order = 1) val serviceRule: ServiceTestRule = ServiceTestRule()
@@ -72,10 +74,11 @@ class DesktopControllerServiceTest {
     @get:Rule(order = 2) val composeTestRule = createEmptyComposeRule()
 
     private val displayId = Display.DEFAULT_DISPLAY
+    private val cursorPosition = Offset(5f, 5f)
 
     @BindValue val mockInputHelper = mock<InputHelper> {
         on { isDesktopMode() } doReturn true
-        on { getCursorPosition(any()) } doReturn Pair(displayId, Offset(10f, 10f))
+        on { getCursorPosition(any()) } doReturn Pair(displayId, cursorPosition)
     }
     @BindValue val mockWindowHelper = mock<WindowHelper>()
     @BindValue val mockScreenCaptureHelper = mock<ScreenCaptureHelper>()
@@ -83,7 +86,7 @@ class DesktopControllerServiceTest {
     @BindValue val mainThreadHandler = Handler(Looper.getMainLooper())
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private lateinit var service: DesktopControllerService
+    private lateinit var service: EyeDropperControllerService
 
     @Before
     fun setUp() {
@@ -100,15 +103,15 @@ class DesktopControllerServiceTest {
         }
         try {
             val binder = serviceRule.bindService(
-                Intent(context, DesktopControllerService::class.java)
+                Intent(context, EyeDropperControllerService::class.java)
             )
-            service = (binder as DesktopControllerService.LocalBinder).getService()
+            service = (binder as EyeDropperControllerService.LocalBinder).getService()
             // Must manually initialize the lateinit var, b/c normally init by MainActivity
             val dummyDeferredBitmap =
                 CompletableDeferred(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
             service.displayIdToDeferredScreenshotMap = mapOf(Pair(displayId, dummyDeferredBitmap))
         } catch (e: TimeoutException) {
-            throw RuntimeException("Failed to bind to DesktopController service", e)
+            throw RuntimeException("Failed to bind to EyeDropperController service", e)
         }
     }
 
@@ -145,6 +148,52 @@ class DesktopControllerServiceTest {
         val capturedView = viewCaptor.firstValue
         assertThat(capturedView).isInstanceOf(ComposeView::class.java)
         assertThat(capturedView.findViewTreeLifecycleOwner()).isSameInstanceAs(service)
+    }
+
+    @Test
+    fun showUiOverlay_desktopMode_success_setsViewModelCursorPosition() {
+        val onSelectColor: (Int) -> Unit = mock()
+        val onAbort: () -> Unit = mock()
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(onSelectColor, onAbort)
+        }
+        composeTestRule.waitForIdle()
+
+        val viewModel = service.displayIdToDisplayComponentsMap[displayId]!!.desktopViewModel
+        assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(cursorPosition)
+    }
+
+    @Test
+    fun showUiOverlay_desktopMode_failure_throwsRuntimeException() {
+        mockInputHelper.stub {
+            on { getCursorPosition(any()) } doReturn null
+        }
+        val onSelectColor: (Int) -> Unit = mock()
+        val onAbort: () -> Unit = mock()
+
+        assertThrows(RuntimeException::class.java) {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                service.showUiOverlay(onSelectColor, onAbort)
+            }
+        }
+    }
+
+    @Test
+    fun showUiOverlay_touchscreenMode_setsViewModelToCenter() {
+        mockInputHelper.stub {
+            on { isDesktopMode() } doReturn false
+        }
+        val onSelectColor: (Int) -> Unit = mock()
+        val onAbort: () -> Unit = mock()
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(onSelectColor, onAbort)
+        }
+        composeTestRule.waitForIdle()
+
+        val viewModel = service.displayIdToDisplayComponentsMap[displayId]!!.touchscreenViewModel
+        assertThat(viewModel.bitmapPointerPosition.value).isNotEqualTo(cursorPosition)
     }
 
     @Test

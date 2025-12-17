@@ -114,7 +114,7 @@ private data class ArrowInfo(
 )
 
 /**
- * Subcomponent of [TouchscreenMainScreen] which displays the cursor tracking graphic.
+ * Displays the cursor tracking graphic.
  *
  * This Composable displays/handles:
  * (1) The screenshot, mapped 1:1 to the screen pixels.

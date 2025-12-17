@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.eyedropper.desktop
+package com.android.eyedropper
 
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -34,34 +34,34 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 
 /**
- * Test class for [DesktopServiceConnectionTest]
+ * Test class for [EyeDropperServiceConnectionTest]
  *
- * Usage: atest EyeDropperUnitTests:DesktopServiceConnectionTest
+ * Usage: atest EyeDropperUnitTests:EyeDropperServiceConnectionTest
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
-class DesktopServiceConnectionTest {
+class EyeDropperServiceConnectionTest {
 
     @get:Rule val hiltRule = HiltAndroidRule(this)
 
-    private lateinit var serviceConnection: DesktopServiceConnection
+    private lateinit var serviceConnection: EyeDropperServiceConnection
 
     private val mockOnSelectColor = mock<((Int) -> Unit)>()
     private val mockOnAbort = mock<(() -> Unit)>()
 
-    private val mockDesktopController = mock<DesktopControllerService>()
-    private val mockBinder = mock<DesktopControllerService.LocalBinder> {
-        on { getService() } doReturn mockDesktopController
+    private val mockEyeDropperController = mock<EyeDropperControllerService>()
+    private val mockBinder = mock<EyeDropperControllerService.LocalBinder> {
+        on { getService() } doReturn mockEyeDropperController
     }
     private val mockIBinder: IBinder = mockBinder
     private val mockDeferredScreenshotsMap = mock<Map<Int, Deferred<Bitmap>>>()
 
-    private val componentName = ComponentName("com.android.eyedropper.desktop", "DesktopController")
+    private val componentName = ComponentName("com.android.eyedropper", "EyeDropperController")
 
     @Before
     fun setUp() {
         hiltRule.inject()
-        serviceConnection = DesktopServiceConnection(
+        serviceConnection = EyeDropperServiceConnection(
             mockDeferredScreenshotsMap, mockOnSelectColor, mockOnAbort)
     }
 
@@ -77,7 +77,7 @@ class DesktopServiceConnectionTest {
         serviceConnection.onServiceConnected(componentName, mockIBinder)
 
         verify(mockBinder).getService()
-        verify(mockDesktopController).showUiOverlay(eq(mockOnSelectColor), eq(mockOnAbort))
+        verify(mockEyeDropperController).showUiOverlay(eq(mockOnSelectColor), eq(mockOnAbort))
         assertThat(serviceConnection.isBound).isTrue()
     }
 
