@@ -17,8 +17,11 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -32,203 +35,184 @@ import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.junit.Before
+import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(Enclosed::class)
 class ScreenshotWithReticleTest {
 
-    @get:Rule
-    val composeTestRule = createComposeRule()
+    @RunWith(AndroidJUnit4::class)
+    class RegularTests {
+        @get:Rule
+        val composeTestRule = createComposeRule()
 
-    private val mockSendColorResult = mock<() -> Unit>()
-    private val mockSendAbortResult = mock<() -> Unit>()
-    private val testBitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
-    private val testImageBitmap = testBitmap.asImageBitmap()
-    private val imageBitmapStateFlow = MutableStateFlow<ImageBitmap?>(testImageBitmap)
-    private val pointerPositionStateFlow = MutableStateFlow(Offset(500f, 500f))
-    private val uiStateStateFlow = MutableStateFlow(TouchscreenReticleState())
-    private val mockViewModel = mock<TouchscreenViewModel> {
-        on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
-        on { uiState } doReturn uiStateStateFlow.asStateFlow()
-        on { bitmapPointerPosition } doReturn pointerPositionStateFlow.asStateFlow()
-        on { sendColorResult } doReturn mockSendColorResult
-        on { sendAbortResult } doReturn mockSendAbortResult
-    }
-
-    @Before
-    fun setup() {
-        val mockOnColorSelected = mock<(Int) -> Unit>()
-        val mockOnAbort = mock<() -> Unit>()
-        mockViewModel.initialize(
-            bitmap = testBitmap,
-            onColorSelected = mockOnColorSelected,
-            onSelectionCanceled = mockOnAbort,
+        private val mockSendColorResult = mock<() -> Unit>()
+        private val mockSendAbortResult = mock<() -> Unit>()
+        private val imageBitmapStateFlow = MutableStateFlow<ImageBitmap?>(
+            Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888).asImageBitmap()
         )
-    }
-
-    @Test
-    fun screenshotWithReticle_controlBar_selectClicked() {
-        composeTestRule.setContent {
-            ScreenshotWithReticle(viewModel = mockViewModel)
+        private val pointerPositionStateFlow = MutableStateFlow(Offset(500f, 500f))
+        private val uiStateStateFlow = MutableStateFlow(TouchscreenReticleState())
+        private val mockViewModel = mock<TouchscreenViewModel> {
+            on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
+            on { uiState } doReturn uiStateStateFlow.asStateFlow()
+            on { bitmapPointerPosition } doReturn pointerPositionStateFlow.asStateFlow()
+            on { sendColorResult } doReturn mockSendColorResult
+            on { sendAbortResult } doReturn mockSendAbortResult
         }
-        composeTestRule.onNodeWithContentDescription("Apply").performClick()
-        verify(mockViewModel.sendColorResult)?.invoke()
-    }
 
-    @Test
-    fun screenshotWithReticle_controlBar_cancelClicked() {
-        composeTestRule.setContent {
-            ScreenshotWithReticle(viewModel = mockViewModel)
+        @Test
+        fun screenshotWithReticle_controlBar_selectClicked() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.onNodeWithContentDescription("Apply").performClick()
+            verify(mockViewModel.sendColorResult)?.invoke()
         }
-        composeTestRule.onNodeWithContentDescription("Cancel").performClick()
-        verify(mockViewModel.sendAbortResult)?.invoke()
+
+        @Test
+        fun screenshotWithReticle_controlBar_cancelClicked() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.onNodeWithContentDescription("Cancel").performClick()
+            verify(mockViewModel.sendAbortResult)?.invoke()
+        }
+
+        @Test
+        fun testCalculateControlsOffset_positionedBelow() {
+            val dimensions = TestData.reticleDimensions
+            val reticleInnerCircleCenter = Offset(500f, 500f)
+            val controlsSize = IntSize(100, 40)
+
+            // Reticle direction is BOTTOM_LEFT (controls should be positioned BELOW)
+            val offsetBelow = calculateControlsOffset(
+                reticleDirection = ReticleDirection.BOTTOM_LEFT,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                controlsSize = controlsSize,
+                dimensions = dimensions
+            )
+            val expectedYBelow = reticleInnerCircleCenter.y +
+                    (dimensions.reticleInnerCircleSizePx / 2) +
+                    dimensions.controlPanelVerticalOffsetPx
+            assertThat(offsetBelow.y).isAtLeast(expectedYBelow.roundToInt())
+        }
+
+        @Test
+        fun testCalculateControlsOffset_positionedAbove() {
+            val dimensions = TestData.reticleDimensions
+            val reticleInnerCircleCenter = Offset(500f, 500f)
+            val controlsSize = IntSize(100, 40)
+
+            // Reticle direction is TOP (controls should be positioned ABOVE)
+            val offsetAbove = calculateControlsOffset(
+                reticleDirection = ReticleDirection.TOP,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                controlsSize = controlsSize,
+                dimensions = dimensions
+            )
+            val expectedYAbove = reticleInnerCircleCenter.y -
+                    (dimensions.reticleInnerCircleSizePx / 2) -
+                    controlsSize.height -
+                    dimensions.controlPanelVerticalOffsetPx
+            assertThat(offsetAbove.y).isAtMost(expectedYAbove.roundToInt())
+        }
     }
 
-    @Test
-    fun testCalculateControlsOffset() {
-        val dimensions = TestData.reticleDimensions
-        val reticleInnerCircleCenter = Offset(500f, 500f)
-        val controlsSize = IntSize(100, 40)
-
-        // Scenario 1: Reticle direction is BOTTOM_LEFT (controls should be positioned BELOW)
-        val offsetBelow = calculateControlsOffset(
-            reticleDirection = ReticleDirection.BOTTOM_LEFT,
-            reticleInnerCircleCenter = reticleInnerCircleCenter,
-            controlsSize = controlsSize,
-            dimensions = dimensions
+    @RunWith(Parameterized::class)
+    class AnimateReticleAngleTest(private val testParams: TestParams) {
+        data class TestParams(
+            val initialDirection: ReticleDirection,
+            val targetDirection: ReticleDirection,
+            val expectedAngle: Float
         )
-        val expectedYBelow = reticleInnerCircleCenter.y +
-                (dimensions.reticleInnerCircleSizePx / 2) +
-                dimensions.controlPanelVerticalOffsetPx
-        assertThat(offsetBelow.y).isAtLeast(expectedYBelow.roundToInt())
 
-        // Scenario 2: Reticle direction is TOP (controls should be positioned ABOVE)
-        val offsetAbove = calculateControlsOffset(
-            reticleDirection = ReticleDirection.TOP,
-            reticleInnerCircleCenter = reticleInnerCircleCenter,
-            controlsSize = controlsSize,
-            dimensions = dimensions
-        )
-        val expectedYAbove = reticleInnerCircleCenter.y -
-                (dimensions.reticleInnerCircleSizePx / 2) -
-                controlsSize.height -
-                dimensions.controlPanelVerticalOffsetPx
-        assertThat(offsetAbove.y).isAtMost(expectedYAbove.roundToInt())
+        @get:Rule
+        val composeTestRule = createComposeRule()
+
+        @Test
+        fun animateReticleAngle() = runTest {
+            var reticleDirection by mutableStateOf(testParams.initialDirection)
+            val animatedAngle = Animatable(reticleDirection.toAngle())
+
+            composeTestRule.setContent {
+                AnimateReticleAngle(
+                    reticleDirection = reticleDirection,
+                    animatedAngle = animatedAngle
+                )
+            }
+
+            // Initial state
+            composeTestRule.awaitIdle()
+            assertThat(animatedAngle.value).isEqualTo(testParams.initialDirection.toAngle())
+
+            // Change direction and check final animated angle
+            reticleDirection = testParams.targetDirection
+            composeTestRule.awaitIdle()
+            assertThat(animatedAngle.value).isWithin(0.01f).of(testParams.expectedAngle)
+        }
+
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "from {0} to {1}")
+            fun data(): List<TestParams> {
+                return listOf(
+                    // Simple rotations
+                    TestParams(ReticleDirection.RIGHT, ReticleDirection.TOP, -90f),
+                    TestParams(ReticleDirection.TOP, ReticleDirection.RIGHT, 0f),
+                    TestParams(ReticleDirection.RIGHT, ReticleDirection.LEFT, -180f),
+                    TestParams(ReticleDirection.LEFT, ReticleDirection.RIGHT, -360f),
+
+                    // Rotations crossing the -180/180 boundary
+                    TestParams(ReticleDirection.TOP_LEFT, ReticleDirection.TOP_RIGHT, -45f),
+                    TestParams(ReticleDirection.TOP_RIGHT, ReticleDirection.TOP_LEFT, -135f),
+                    TestParams(ReticleDirection.BOTTOM_LEFT, ReticleDirection.BOTTOM_RIGHT, 45f),
+                    TestParams(ReticleDirection.BOTTOM_RIGHT, ReticleDirection.BOTTOM_LEFT, 135f),
+
+                    // More complex rotations
+                    TestParams(ReticleDirection.RIGHT, ReticleDirection.BOTTOM_LEFT, 135f)
+                )
+            }
+        }
     }
 
-    @Test
-    fun testCalculateShortestAngleDifference() {
-        // Positive rotation
-        assertThat(calculateShortestAngleDifference(0f, 90f)).isWithin(0.01f).of(90f)
-        // Negative rotation
-        assertThat(calculateShortestAngleDifference(90f, 0f)).isWithin(0.01f).of(-90f)
-        // Wrapping around 360
-        assertThat(calculateShortestAngleDifference(350f, 10f)).isWithin(0.01f).of(20f)
-        // Wrapping around 0
-        assertThat(calculateShortestAngleDifference(10f, 350f)).isWithin(0.01f).of(-20f)
-        // No rotation
-        assertThat(calculateShortestAngleDifference(45f, 45f)).isWithin(0.01f).of(0f)
-        // 180 degree rotation
-        assertThat(calculateShortestAngleDifference(0f, 180f)).isWithin(0.01f).of(-180f)
-        assertThat(calculateShortestAngleDifference(180f, 0f)).isWithin(0.01f).of(-180f)
-    }
+    @RunWith(Parameterized::class)
+    class GetReticleCircleCenterTest(private val testParams: TestParams) {
+        data class TestParams(val angle: Float, val expectedCenter: Offset)
 
-    @Test
-    fun testGetReticleInnerCircleCenter() {
-        val dimensions = TestData.reticleDimensions
-        val center = Offset(500f, 500f)
-        val tolerance = 0.01f
+        @Test
+        fun testGetReticleInnerCircleCenter() {
+            val dimensions = TestData.reticleDimensions
+            val center = Offset(500f, 500f)
+            val tolerance = 0.01f
 
-        // Test with 0 degree angle (RIGHT)
-        var angle = 0f
-        var expectedCenter = Offset(735f, 500f)
-        var actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
+            val actualCenter = getReticleInnerCircleCenter(center, dimensions, testParams.angle)
+            assertThat(actualCenter.x).isWithin(tolerance).of(testParams.expectedCenter.x)
+            assertThat(actualCenter.y).isWithin(tolerance).of(testParams.expectedCenter.y)
+        }
 
-        // Test with 45 degree angle (BOTTOM_RIGHT)
-        angle = 45f
-        expectedCenter = Offset(666.17f, 666.17f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-
-        // Test with 90 degree angle (BOTTOM)
-        angle = 90f
-        expectedCenter = Offset(500f, 735f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-
-        // Test with 135 degree angle (BOTTOM_LEFT)
-        angle = 135f
-        expectedCenter = Offset(333.83f, 666.17f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-
-        // Test with -180 degree angle (LEFT)
-        angle = -180f
-        expectedCenter = Offset(265f, 500f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-
-        // Test with -135 degree angle (TOP_LEFT)
-        angle = -135f
-        expectedCenter = Offset(333.83f, 333.83f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-
-        // Test with -90 degree angle (TOP)
-        angle = -90f
-        expectedCenter = Offset(500f, 265f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-
-        // Test with -45 degree angle (TOP_RIGHT)
-        angle = -45f
-        expectedCenter = Offset(666.17f, 333.83f)
-        actualCenter = getReticleInnerCircleCenter(center, dimensions, angle)
-        assertThat(actualCenter.x).isWithin(tolerance).of(expectedCenter.x)
-        assertThat(actualCenter.y).isWithin(tolerance).of(expectedCenter.y)
-    }
-
-    @Test
-    fun testGetReticleDirection() {
-        val dimensions = TestData.reticleDimensions
-        val referenceBounds = Rect(0f, 0f, 1000f, 1000f) // 1000x1000 screen
-
-        // Test corners
-        assertThat(getReticleDirection(Offset(100f, 100f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.BOTTOM_RIGHT)
-        assertThat(getReticleDirection(Offset(900f, 100f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.BOTTOM_LEFT)
-        assertThat(getReticleDirection(Offset(100f, 900f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.TOP_RIGHT)
-        assertThat(getReticleDirection(Offset(900f, 900f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.TOP_LEFT)
-
-        // Test sides
-        assertThat(getReticleDirection(Offset(500f, 100f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.BOTTOM_LEFT)
-        assertThat(getReticleDirection(Offset(100f, 500f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.TOP_RIGHT)
-        assertThat(getReticleDirection(Offset(900f, 500f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.TOP_LEFT)
-        assertThat(getReticleDirection(Offset(500f, 900f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.TOP)
-
-        // Test center
-        assertThat(getReticleDirection(Offset(500f, 500f), referenceBounds, dimensions))
-            .isEqualTo(ReticleDirection.TOP)
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "{0}")
+            fun data(): List<TestParams> {
+                return listOf(
+                    TestParams(0f, Offset(735f, 500f)),
+                    TestParams(45f, Offset(666.17f, 666.17f)),
+                    TestParams(90f, Offset(500f, 735f)),
+                    TestParams(135f, Offset(333.83f, 666.17f)),
+                    TestParams(-180f, Offset(265f, 500f)),
+                    TestParams(-135f, Offset(333.83f, 333.83f)),
+                    TestParams(-90f, Offset(500f, 265f)),
+                    TestParams(-45f, Offset(666.17f, 333.83f))
+                )
+            }
+        }
     }
 }

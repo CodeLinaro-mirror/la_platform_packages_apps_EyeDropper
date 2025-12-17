@@ -280,4 +280,13 @@ fun Offset.getArrowPositionAroundCenter(
     return Offset(topLeftPos.x - itemRadius, topLeftPos.y - itemRadius)
 }
 
+/**
+ * Calculates the shortest angle difference between two angles on a circle. It ensures the rotation
+ * is always less than 180 degrees.
+ */
+fun calculateShortestAngleDifference(currentAngle: Float, targetAngle: Float): Float {
+    val diff = targetAngle - currentAngle
+    return (diff + 180f).mod(360f) - 180f
+}
+
 fun Dp.toPx(density: Density): Float = with(density) { this@toPx.toPx() }
