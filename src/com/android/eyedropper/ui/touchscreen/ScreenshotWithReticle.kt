@@ -16,13 +16,15 @@
 
 package com.android.eyedropper.ui.touchscreen
 
+import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -34,8 +36,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -63,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -80,7 +87,6 @@ import androidx.compose.ui.unit.roundToIntSize
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
-import com.android.eyedropper.ui.utils.ARROW_PADDING_PX
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
 import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
@@ -90,7 +96,6 @@ import com.android.eyedropper.ui.utils.calculateShortestAngleDifference
 import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
 import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
-import com.android.eyedropper.ui.utils.isWithinArrow
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -99,7 +104,14 @@ import kotlin.math.sqrt
 
 object ScreenshotWithReticleTestTags {
     const val CANVAS = "canvas"
+    const val ARROW_BUTTONS_OVERLAY = "arrowButtonsOverlay"
 }
+
+private data class ArrowInfo(
+    val direction: ReticleDirectionButton,
+    val icon: ImageVector,
+    @param:StringRes val contentDescriptionRes: Int
+)
 
 /**
  * Subcomponent of [TouchscreenMainScreen] which displays the cursor tracking graphic.
@@ -184,33 +196,6 @@ fun ScreenshotWithReticle(
                         }
                     )
                 }
-                .pointerInput(reticleInnerCircleCenter) {
-                    val keyMoveAmountPx = drawProps.config.keyMoveAmountPx
-                    detectTapGestures(
-                        onTap = { tapPosition -> // Move 1 pixel on tap
-                            val newBitmapPosition =
-                                bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                                    gesturePointerPosition = tapPosition,
-                                    bitmapSize = bitmapSize,
-                                    drawProps = drawProps,
-                                    reticleInnerCircleCenter = reticleInnerCircleCenter,
-                                    moveAmountPx = keyMoveAmountPx,
-                                )
-                            viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                        },
-                        onLongPress = { pressPosition -> // Move greater amount on long press (not hold)
-                            val newBitmapPosition =
-                                bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                                    gesturePointerPosition = pressPosition,
-                                    bitmapSize = bitmapSize,
-                                    drawProps = drawProps,
-                                    reticleInnerCircleCenter = reticleInnerCircleCenter,
-                                    moveAmountPx = keyMoveAmountPx * LONG_PRESS_MOVE_PX,
-                                )
-                            viewModel.updateBitmapPointerPosition(newBitmapPosition)
-                        }
-                    )
-                }
         ) {
             drawScreenshot(
                 screenshotBitmap = imageBitmap,
@@ -218,10 +203,33 @@ fun ScreenshotWithReticle(
             drawTouchscreenReticle(
                 screenshotBitmap = imageBitmap,
                 center = bitmapPointerPosition,
-                uiState = uiState,
                 drawProps = drawProps,
                 bitmapPointerPositionPx = bitmapPointerPosition,
                 reticleAngle = animatedAngle.value,
+            )
+        }
+
+        if (!uiState.isDragging) {
+            val arcRadius =
+                ((drawProps.dimensions.reticleInnerCircleSizePx +
+                        drawProps.dimensions.reticleRingWidthPx) / 2).roundToInt()
+            val keyMoveAmountPx = drawProps.config.keyMoveAmountPx
+
+            val arrowPressHandler = { direction: ReticleDirectionButton, multiplier: Int ->
+                val newPosition =
+                    bitmapPointerPosition.convertArrowPressToBitmapPosition(
+                        direction,
+                        bitmapSize,
+                        keyMoveAmountPx * multiplier
+                    )
+                viewModel.updateBitmapPointerPosition(newPosition)
+            }
+
+            ArrowButtonsOverlay(
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                arcRadius = arcRadius,
+                arrowPressHandler = arrowPressHandler,
+                modifier = Modifier.testTag(ScreenshotWithReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
         }
 
@@ -240,6 +248,88 @@ fun ScreenshotWithReticle(
                         drawProps.dimensions
                     )
                 }
+        )
+    }
+}
+
+@Composable
+private fun ArrowButtonsOverlay(
+    modifier: Modifier = Modifier,
+    reticleInnerCircleCenter: Offset,
+    arcRadius: Int,
+    arrowPressHandler: (ReticleDirectionButton, Int) -> Unit,
+) {
+    val arrowButtonInfos =
+        listOf(
+            ArrowInfo(
+                ReticleDirectionButton.UP,
+                Icons.Default.KeyboardArrowUp,
+                R.string.color_picker_move_up_button_text
+            ),
+            ArrowInfo(
+                ReticleDirectionButton.DOWN,
+                Icons.Default.KeyboardArrowDown,
+                R.string.color_picker_move_down_button_text
+            ),
+            ArrowInfo(
+                ReticleDirectionButton.LEFT,
+                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                R.string.color_picker_move_left_button_text
+            ),
+            ArrowInfo(
+                ReticleDirectionButton.RIGHT,
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                R.string.color_picker_move_right_button_text
+            )
+        )
+
+    Box(modifier) {
+        arrowButtonInfos.forEach { info ->
+            ArrowButton(
+                arrowInfo = info,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                arcRadius = arcRadius,
+                onTap = { arrowPressHandler(info.direction, 1) },
+                onLongPress = { arrowPressHandler(info.direction, LONG_PRESS_MOVE_PX) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArrowButton(
+    arrowInfo: ArrowInfo,
+    reticleInnerCircleCenter: Offset,
+    arcRadius: Int,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val iconButtonSize = dimensionResource(R.dimen.icon_button_size)
+    val iconSize = dimensionResource(R.dimen.icon_size)
+    Box(
+        modifier = Modifier
+            .size(iconButtonSize)
+            .offset {
+                val position = reticleInnerCircleCenter.getArrowPositionAroundCenter(
+                    arrowInfo.direction,
+                    (iconButtonSize / 2).toPx().roundToInt(),
+                    arcRadius
+                )
+                IntOffset(position.x.roundToInt(), position.y.roundToInt())
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onTap,
+                onLongClick = onLongPress
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = arrowInfo.icon,
+            contentDescription = stringResource(arrowInfo.contentDescriptionRes),
+            modifier = Modifier.size(iconSize)
         )
     }
 }
@@ -383,13 +473,11 @@ private fun DrawScope.drawScreenshot(
 private fun DrawScope.drawTouchscreenReticle(
     screenshotBitmap: ImageBitmap,
     center: Offset,
-    uiState: TouchscreenReticleState,
     drawProps: ReticleProps,
     bitmapPointerPositionPx: Offset,
     reticleAngle: Float,
 ) {
     val dimensions = drawProps.dimensions
-    val bitmaps = drawProps.bitmaps
 
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
         handleCenter = center,
@@ -413,44 +501,6 @@ private fun DrawScope.drawTouchscreenReticle(
         center = center,
         style = Stroke(width = dimensions.reticleHandleStrokeWidth)
     )
-
-    // Navigation arrows
-    if (!uiState.isDragging) {
-        val arcRadius =
-            ((dimensions.reticleInnerCircleSizePx + dimensions.reticleRingWidthPx) / 2).roundToInt()
-        drawImage(
-            image = bitmaps.arrowUpBitmap,
-            dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
-                ReticleDirectionButton.UP,
-                bitmaps.arrowUpBitmap.width / 2,
-                arcRadius
-            ).round()
-        )
-        drawImage(
-            image = bitmaps.arrowDownBitmap,
-            dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
-                ReticleDirectionButton.DOWN,
-                bitmaps.arrowDownBitmap.width / 2,
-                arcRadius
-            ).round()
-        )
-        drawImage(
-            image = bitmaps.arrowLeftBitmap,
-            dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
-                ReticleDirectionButton.LEFT,
-                bitmaps.arrowLeftBitmap.width / 2,
-                arcRadius
-            ).round()
-        )
-        drawImage(
-            image = bitmaps.arrowRightBitmap,
-            dstOffset = reticleInnerCircleCenter.getArrowPositionAroundCenter(
-                ReticleDirectionButton.RIGHT,
-                bitmaps.arrowRightBitmap.width / 2,
-                arcRadius
-            ).round()
-        )
-    }
 }
 
 /**
@@ -632,59 +682,18 @@ private fun Offset.convertDragToBitmapPosition(
 }
 
 /**
- * Detects presses at [gesturePointerPosition] and returns [this] offset by [moveAmountPx] in the
- * correct direction, within the bitmap space.
+ * Returns [this] offset by [moveAmountPx] in the correct direction, within the bitmap space.
  */
 private fun Offset.convertArrowPressToBitmapPosition(
-    gesturePointerPosition: Offset,
+    direction: ReticleDirectionButton,
     bitmapSize: IntSize,
-    drawProps: ReticleProps,
-    reticleInnerCircleCenter: Offset,
     moveAmountPx: Int = 1,
 ): Offset {
-    val innerCircleRadius = drawProps.dimensions.reticleInnerCircleSizePx / 2f
-    val placementRadius = (innerCircleRadius + ARROW_PADDING_PX).roundToInt()
-
-    val bitmapOffset = when {
-        gesturePointerPosition.isWithinArrow(
-            ReticleDirectionButton.UP,
-            drawProps.bitmaps.arrowUpBitmap,
-            reticleInnerCircleCenter,
-            placementRadius
-        ) -> {
-            Offset(0f, -moveAmountPx.toFloat())
-        }
-
-        gesturePointerPosition.isWithinArrow(
-            ReticleDirectionButton.DOWN,
-            drawProps.bitmaps.arrowDownBitmap,
-            reticleInnerCircleCenter,
-            placementRadius
-        ) -> {
-            Offset(0f, moveAmountPx.toFloat())
-        }
-
-        gesturePointerPosition.isWithinArrow(
-            ReticleDirectionButton.LEFT,
-            drawProps.bitmaps.arrowLeftBitmap,
-            reticleInnerCircleCenter,
-            placementRadius
-        ) -> {
-            Offset(-moveAmountPx.toFloat(), 0f)
-        }
-
-        gesturePointerPosition.isWithinArrow(
-            ReticleDirectionButton.RIGHT,
-            drawProps.bitmaps.arrowRightBitmap,
-            reticleInnerCircleCenter,
-            placementRadius
-        ) -> {
-            Offset(moveAmountPx.toFloat(), 0f)
-        }
-
-        else -> {
-            Offset.Zero
-        }
+    val bitmapOffset = when (direction) {
+        ReticleDirectionButton.UP -> Offset(0f, -moveAmountPx.toFloat())
+        ReticleDirectionButton.DOWN -> Offset(0f, moveAmountPx.toFloat())
+        ReticleDirectionButton.LEFT -> Offset(-moveAmountPx.toFloat(), 0f)
+        ReticleDirectionButton.RIGHT -> Offset(moveAmountPx.toFloat(), 0f)
     }
     val newBitmapPosition = this + bitmapOffset
     return Offset(
