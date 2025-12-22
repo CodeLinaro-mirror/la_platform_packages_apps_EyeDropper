@@ -59,7 +59,7 @@ private const val TAG = "MainActivityTest"
 
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
-class MainActivityInstrumentationTest {
+class MainActivityTest {
 
     @get:Rule(order = 0) val hiltRule = HiltAndroidRule(this)
 

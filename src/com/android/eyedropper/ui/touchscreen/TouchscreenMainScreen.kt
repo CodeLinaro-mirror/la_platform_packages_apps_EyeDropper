@@ -20,10 +20,7 @@ import android.view.PointerIcon.TYPE_NULL
 import android.view.PointerIcon.getSystemIcon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +63,6 @@ fun TouchscreenMainScreen(
         modifier = Modifier
             .background(Color.White)
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars)
             .pointerHoverIcon(transparentCursor),
     ) {
         ScreenshotWithReticle(
