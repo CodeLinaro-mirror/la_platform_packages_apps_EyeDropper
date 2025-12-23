@@ -31,7 +31,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.desktop.DesktopOverlayTestTags
 import com.android.eyedropper.ui.desktop.DesktopSelectColorOverlay
-import com.android.eyedropper.ui.desktop.DesktopViewModel
+import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.junit.Before
@@ -60,7 +60,7 @@ class DesktopSelectColorOverlayTest {
     private val imageBitmapStateFlow = MutableStateFlow(testImageBitmap)
     private val pointerPositionStateFlow = MutableStateFlow(Offset(10f, 10f))
     private val hasCursor = MutableStateFlow(true)
-    private val mockViewModel = mock<DesktopViewModel> {
+    private val mockViewModel = mock<TouchscreenViewModel> {
         on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
         on { bitmapPointerPosition } doReturn pointerPositionStateFlow.asStateFlow()
         on { hasCursor } doReturn hasCursor.asStateFlow()

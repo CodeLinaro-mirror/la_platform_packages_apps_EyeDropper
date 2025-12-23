@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
+import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.ui.utils.ComposableDrawableLoader.drawableToBitmap
 import kotlin.math.roundToInt
 
@@ -84,7 +85,7 @@ object DesktopOverlayTestTags {
  *  for inputs and displaying the reticle if the cursor enters.
  */
 @Composable
-fun DesktopSelectColorOverlay(viewModel: DesktopViewModel) {
+fun DesktopSelectColorOverlay(viewModel: TouchscreenViewModel) {
     val context = LocalContext.current
     val density = LocalDensity.current
 
