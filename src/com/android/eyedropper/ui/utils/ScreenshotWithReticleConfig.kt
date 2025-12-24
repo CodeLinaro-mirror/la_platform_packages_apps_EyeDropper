@@ -23,14 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.android.eyedropper.R
-import com.android.eyedropper.ui.utils.ComposableDrawableLoader.drawableToBitmap
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -75,13 +73,6 @@ enum class ReticleDirectionButton {
     UP, DOWN, LEFT, RIGHT
 }
 
-data class ReticleBitmaps(
-    val arrowUpBitmap: ImageBitmap,
-    val arrowDownBitmap: ImageBitmap,
-    val arrowLeftBitmap: ImageBitmap,
-    val arrowRightBitmap: ImageBitmap,
-)
-
 data class ReticleDimensions(
     val reticleBackgroundWidthPx: Float,
     val reticleBackgroundLargeCornerRadius: Float,
@@ -109,7 +100,6 @@ data class ReticleConfig(
 
 // Data class to hold pre-loaded resources and pixel dimensions
 data class ReticleProps(
-    val bitmaps: ReticleBitmaps,
     val dimensions: ReticleDimensions,
     val config: ReticleConfig,
 )
@@ -117,12 +107,6 @@ data class ReticleProps(
 // Composable to load and remember ReticleDrawData
 @Composable
 fun getReticleDrawProps(density: Density): ReticleProps {
-    // Load bitmaps
-    val arrowUpBitmap = drawableToBitmap(R.drawable.reticle_up_arrow)
-    val arrowDownBitmap = drawableToBitmap(R.drawable.reticle_down_arrow)
-    val arrowLeftBitmap = drawableToBitmap(R.drawable.reticle_left_arrow)
-    val arrowRightBitmap = drawableToBitmap(R.drawable.reticle_right_arrow)
-
     val reticleBackgroundWidthPx = dimensionResource(
         R.dimen.reticle_magnify_view_background_width
     ).toPx(density)
@@ -171,12 +155,6 @@ fun getReticleDrawProps(density: Density): ReticleProps {
 
     return remember(density) {
         ReticleProps(
-            bitmaps = ReticleBitmaps(
-                arrowUpBitmap = arrowUpBitmap,
-                arrowDownBitmap = arrowDownBitmap,
-                arrowLeftBitmap = arrowLeftBitmap,
-                arrowRightBitmap = arrowRightBitmap,
-            ),
             dimensions = ReticleDimensions(
                 reticleBackgroundWidthPx = reticleBackgroundWidthPx,
                 reticleBackgroundLargeCornerRadius = reticleBackgroundLargeCornerRadius,
@@ -245,31 +223,6 @@ fun getReticleTotalBounds(
         right = max(handleBounds.right, reticleBounds.right),
         bottom = max(handleBounds.bottom, reticleBounds.bottom)
     )
-}
-
-/**
- * Check if the tap at [this] is within the touch target region for the [direction] arrow.
- */
-fun Offset.isWithinArrow(
-    direction: ReticleDirectionButton,
-    bitmap: ImageBitmap,
-    innerCircleCenter: Offset,
-    placementRadius: Int,
-): Boolean {
-    val width = bitmap.width
-    val height = bitmap.height
-    val topLeft = innerCircleCenter.getArrowPositionAroundCenter(
-        direction,
-        width / 2,
-        placementRadius
-    )
-    val touchArea = Rect(
-        topLeft.x - ARROW_TOUCH_SLOP_PX,
-        topLeft.y - ARROW_TOUCH_SLOP_PX,
-        topLeft.x + width + ARROW_TOUCH_SLOP_PX,
-        topLeft.y + height + ARROW_TOUCH_SLOP_PX
-    )
-    return touchArea.contains(this)
 }
 
 /**

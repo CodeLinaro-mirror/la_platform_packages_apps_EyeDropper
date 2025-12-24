@@ -40,14 +40,8 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
-        <activity
-            android:name=".touchscreen.TouchscreenControllerActivity"
-            android:exported="false"
-            android:theme="@style/Theme.TouchscreenActivity"
-            android:windowSoftInputMode="adjustResize"> <!-- To go edge-to-edge -->
-        </activity>
         <service
-            android:name=".desktop.DesktopControllerService"
+            android:name=".EyeDropperControllerService"
             android:exported="false">
         </service>
     </application>

@@ -22,11 +22,7 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import com.android.eyedropper.desktop.DesktopControllerService
-import com.android.eyedropper.desktop.DesktopServiceConnection
-import com.android.eyedropper.touchscreen.TouchscreenControllerActivity
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.ScreenCaptureHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,10 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 
 private const val TAG = "MainActivity"
-
-enum class Mode {
-    DESKTOP, TOUCHSCREEN
-}
 
 /**
  * The entry point of request that delegates to one of the UX implementations.
@@ -52,46 +44,20 @@ class MainActivity : Hilt_MainActivity() {
     lateinit var screenCaptureHelper: ScreenCaptureHelper
     @Inject
     lateinit var displayManager: DisplayManager
-    private var desktopConnection: DesktopServiceConnection? = null
-    private var desktopSetupInitiated = false
-
-    // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
-    private lateinit var mode: Mode
-
-    // Launch touchscreen UX via startActivityForResult.
-    // Set as val because launchers must be set unconditionally
-    private val touchscreenActivityLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) {
-                val colorInt = result.data?.getIntExtra(Intent.EXTRA_COLOR, -1)!!
-                sendColor(colorInt)
-            } else {
-                Log.d(TAG, "resultCode != OK")
-                finish()
-            }
-        }
+    private var serviceConnection: EyeDropperServiceConnection? = null
+    private var setupInitiated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.d(TAG, "onCreate called")
-        if (inputHelper.isDesktopMode()) {
-            mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
-        } else {
-            mode = Mode.TOUCHSCREEN
-            val intent = Intent(this, TouchscreenControllerActivity::class.java)
-            // Start activity only if initial launch
-            if (savedInstanceState == null) {
-                touchscreenActivityLauncher.launch(intent)
-            }
-        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         Log.d(TAG, "onWindowFocusChanged called with hasFocus: $hasFocus")
 
-        if (mode == Mode.DESKTOP && !desktopSetupInitiated) {
-            desktopSetupInitiated = true
+        if (!setupInitiated) {
+            setupInitiated = true
 
             // Launch screenshot job
             val displayIds = displayManager.displays.map { it.displayId }
@@ -101,15 +67,15 @@ class MainActivity : Hilt_MainActivity() {
                         screenCaptureHelper.captureScreenshotAsync(displayId)
                     }
                 }
-            desktopConnection = DesktopServiceConnection(
+            serviceConnection = EyeDropperServiceConnection(
                 deferredScreenshotsMap, ::sendColor, ::onAbort
             )
 
             // Create Desktop UI service if doesn't exist, then bind
-            val connection = checkNotNull(desktopConnection)
-            val intent = Intent(this, DesktopControllerService::class.java)
+            val connection = checkNotNull(serviceConnection)
+            val intent = Intent(this, EyeDropperControllerService::class.java)
             if (!bindService(intent, connection, BIND_AUTO_CREATE)) {
-                Log.e(TAG, "Failed to bind to DesktopControllerService")
+                Log.e(TAG, "Failed to bind to EyeDropperControllerService")
                 onAbort()
             }
         }
@@ -118,21 +84,15 @@ class MainActivity : Hilt_MainActivity() {
     override fun onStop() {
         Log.d(TAG, "onStop called")
         super.onStop()
-        when (mode) {
-            Mode.DESKTOP -> {
-                val connection = checkNotNull(desktopConnection)
-                if (!connection.isBound) return
-                try {
-                    unbindService(connection)
-                    connection.isBound = false
-                } catch (e: IllegalArgumentException) {
-                    Log.e(TAG, "Error unbinding service: $e")
-                } catch (e: Exception) {
-                    Log.d(TAG, "Error on onStop teardown: $e")
-                }
-            }
-
-            Mode.TOUCHSCREEN -> {}
+        val connection = checkNotNull(serviceConnection)
+        if (!connection.isBound) return
+        try {
+            unbindService(connection)
+            connection.isBound = false
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Error unbinding service: $e")
+        } catch (e: Exception) {
+            Log.d(TAG, "Error on onStop teardown: $e")
         }
     }
 
