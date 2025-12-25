@@ -23,6 +23,19 @@ import androidx.compose.ui.geometry.Offset
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Represents the current method of user interaction to dynamically adjust the EyeDropper UI
+ *
+ * For example, it influences:
+ *  - The visual style of the reticle (e.g., handle for TOUCHSCREEN, icon for POINTER).
+ *  - The visibility of on-screen controls like Apply/Cancel buttons (e.g., hidden for POINTER).
+ */
+enum class InputMode {
+    POINTER,
+    KEYBOARD,
+    TOUCHSCREEN
+}
+
 @Singleton // Match scope of InputManager
 class InputHelper @Inject constructor(
     private val inputManager: InputManager,

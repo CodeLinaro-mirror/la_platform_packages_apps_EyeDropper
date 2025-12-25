@@ -15,9 +15,6 @@
   ~ limitations under the License.
   -->
 <resources>
-    <!-- Desktop reticle -->
-    <dimen name="reticle_size">100dp</dimen>
-
     <!-- Touchscreen Reticle, copied from Accessibility Scanner Color Picker -->
     <dimen name="reticle_magnify_view_background_width">136dp</dimen>
     <dimen name="reticle_background_large_corner_radius">80dp</dimen>

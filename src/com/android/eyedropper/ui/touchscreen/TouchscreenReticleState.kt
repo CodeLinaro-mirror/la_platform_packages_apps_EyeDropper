@@ -20,6 +20,21 @@ import android.graphics.Color
 import com.android.eyedropper.ui.utils.ReticleDirection
 
 /**
+ * Defines the visual style of the reticle.
+ */
+enum class ReticleStyle {
+    /**
+     * A circular handle, suitable for touch interaction.
+     */
+    Handle,
+
+    /**
+     * An EyeDropper icon, suitable for mouse interaction.
+     */
+    Icon
+}
+
+/**
  * Wrapper for state values used in drawing the reticle defined in [ScreenshotWithReticle].
  *
  * See [TouchscreenViewModel] for further explanation on how these values are used.
@@ -38,5 +53,21 @@ data class TouchscreenReticleState(
     /**
      * The direction of the reticle in respect to the handle.
      */
-    val reticleDirection: ReticleDirection = ReticleDirection.TOP
+    val reticleDirection: ReticleDirection = ReticleDirection.TOP,
+
+    /**
+     * Whether to show the on-screen controls (Apply/Cancel buttons).
+     * Typically shown for touch interaction, hidden for mouse.
+     */
+    val showControls: Boolean = true,
+
+    /**
+     * The visual style of the reticle.
+     */
+    val reticleStyle: ReticleStyle = ReticleStyle.Handle,
+
+    /**
+     * Whether the reticle should be visible.
+     */
+    val showReticle: Boolean = true
 )
