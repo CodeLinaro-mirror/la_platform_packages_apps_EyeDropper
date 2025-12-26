@@ -31,7 +31,10 @@
         <activity android:name=".MainActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:theme="@style/Theme.Transparent">
+            android:theme="@style/Theme.Transparent"
+            android:configChanges="colorMode|density|fontScale|fontWeightAdjustment
+            |grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation
+            |orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode">
             <intent-filter android:priority="1">
                 <action android:name="android.intent.action.OPEN_EYE_DROPPER"/>
                 <category android:name="android.intent.category.DEFAULT"/>
