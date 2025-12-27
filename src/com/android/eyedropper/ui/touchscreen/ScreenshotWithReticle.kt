@@ -41,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +80,7 @@ import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.ui.utils.ReticleProps
+import com.android.eyedropper.ui.utils.calculateShortestAngleDifference
 import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
 import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
@@ -123,6 +123,7 @@ fun ScreenshotWithReticle(
     val imageBitmap = screenshotBitmap ?: return // Recompose until resources are available
     val bitmapSize = IntSize(imageBitmap.width, imageBitmap.height)
     val drawProps = getReticleDrawProps(density)
+    viewModel.setReticleDimensions(drawProps.dimensions)
 
     val magnifiedPatchNumPx = drawProps.config.magnifiedPatchNumPx
 
@@ -134,27 +135,11 @@ fun ScreenshotWithReticle(
                 "to draw the reticle, " + "but received ${imageBitmap.width}x${imageBitmap.height}"
     }
 
-    val screenshotBounds = remember(imageBitmap) {
-        Rect(0f, 0f, imageBitmap.width.toFloat(), imageBitmap.height.toFloat())
-    }
-
-    val reticleDirection by derivedStateOf {
-        getReticleDirection(bitmapPointerPosition, screenshotBounds, drawProps.dimensions)
-    }
-
-    val animatedAngle = remember { Animatable(reticleDirection.toAngle()) }
-    LaunchedEffect(reticleDirection) {
-        val targetAngle = reticleDirection.toAngle()
-        val currentAngle = animatedAngle.value
-
-        val diff = calculateShortestAngleDifference(currentAngle, targetAngle)
-        val adjustedTarget = currentAngle + diff
-
-        animatedAngle.animateTo(
-            targetValue = adjustedTarget,
-            animationSpec = spring()
-        )
-    }
+    val animatedAngle = remember { Animatable(uiState.reticleDirection.toAngle()) }
+    AnimateReticleAngle(
+        reticleDirection = uiState.reticleDirection,
+        animatedAngle = animatedAngle
+    )
 
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
         handleCenter = bitmapPointerPosition,
@@ -176,7 +161,7 @@ fun ScreenshotWithReticle(
                             val totalBounds = getReticleTotalBounds(
                                 bitmapPointerPosition,
                                 drawProps.dimensions,
-                                reticleDirection
+                                uiState.reticleDirection
                             )
                             viewModel.updateDragging(totalBounds.contains(displayedOffset))
                         },
@@ -201,22 +186,22 @@ fun ScreenshotWithReticle(
                         onTap = { tapPosition -> // Move 1 pixel on tap
                             val newBitmapPosition =
                                 bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                                    tapPosition,
-                                    bitmapSize,
-                                    drawProps,
-                                    animatedAngle.value,
-                                    keyMoveAmountPx,
+                                    gesturePointerPosition = tapPosition,
+                                    bitmapSize = bitmapSize,
+                                    drawProps = drawProps,
+                                    reticleInnerCircleCenter = reticleInnerCircleCenter,
+                                    moveAmountPx = keyMoveAmountPx,
                                 )
                             viewModel.updateBitmapPointerPosition(newBitmapPosition)
                         },
                         onLongPress = { pressPosition -> // Move greater amount on long press (not hold)
                             val newBitmapPosition =
                                 bitmapPointerPosition.convertArrowPressToBitmapPosition(
-                                    pressPosition,
-                                    bitmapSize,
-                                    drawProps,
-                                    animatedAngle.value,
-                                    keyMoveAmountPx * LONG_PRESS_MOVE_PX,
+                                    gesturePointerPosition = pressPosition,
+                                    bitmapSize = bitmapSize,
+                                    drawProps = drawProps,
+                                    reticleInnerCircleCenter = reticleInnerCircleCenter,
+                                    moveAmountPx = keyMoveAmountPx * LONG_PRESS_MOVE_PX,
                                 )
                             viewModel.updateBitmapPointerPosition(newBitmapPosition)
                         }
@@ -246,12 +231,34 @@ fun ScreenshotWithReticle(
                 .onSizeChanged { controlsSize = it }
                 .offset {
                     calculateControlsOffset(
-                        reticleDirection,
+                        uiState.reticleDirection,
                         reticleInnerCircleCenter,
                         controlsSize,
                         drawProps.dimensions
                     )
                 }
+        )
+    }
+}
+
+/**
+ * Handles the animation logic for the reticle's rotation based on state changes.
+ */
+@Composable
+fun AnimateReticleAngle(
+    reticleDirection: ReticleDirection,
+    animatedAngle: Animatable<Float, *>
+) {
+    LaunchedEffect(reticleDirection) {
+        val targetAngle = reticleDirection.toAngle()
+        val currentAngle = animatedAngle.value
+
+        val diff = calculateShortestAngleDifference(currentAngle, targetAngle)
+        val adjustedTarget = currentAngle + diff
+
+        animatedAngle.animateTo(
+            targetValue = adjustedTarget,
+            animationSpec = spring()
         )
     }
 }
@@ -287,16 +294,6 @@ fun calculateControlsOffset(
         x = (reticleInnerCircleCenter.x - controlsSize.width / 2).roundToInt(),
         y = yPos.roundToInt()
     )
-}
-
-/**
- * Calculates the shortest angle difference between two angles on a circle. It ensures the rotation
- * is always less than 180 degrees.
- */
-@VisibleForTesting
-fun calculateShortestAngleDifference(currentAngle: Float, targetAngle: Float): Float {
-    val diff = targetAngle - currentAngle
-    return (diff + 180f).mod(360f) - 180f
 }
 
 @Composable
@@ -345,42 +342,6 @@ private fun Controls(
                 contentDescription = stringResource(R.string.color_picker_cancel_button_text)
             )
         }
-    }
-}
-
-/**
- * Determines the direction of the reticle based on the handle's position relative to the
- * reference bounds (e.g. the screenshot's bounds). The screen is divided into 6 regions
- * that dictate the direction.
- */
-@VisibleForTesting
-fun getReticleDirection(
-    handlePosition: Offset,
-    referenceBounds: Rect,
-    dimensions: ReticleDimensions
-): ReticleDirection {
-    // Get representative reticle dimensions by checking bounds in primary directions.
-    // We pass Offset.Zero for position as we only care about the size (width/height).
-    val horizontalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.RIGHT)
-    val verticalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.TOP)
-
-    // Define trigger regions based on reticle dimensions. A region with the width/height of the
-    // reticle is created along the edges of the reference bounds.
-    val leftTrigger = referenceBounds.left + horizontalBounds.width
-    val rightTrigger = referenceBounds.right - horizontalBounds.width
-    val topTrigger = referenceBounds.top + verticalBounds.height
-
-    val isLeft = handlePosition.x < leftTrigger
-    val isRight = handlePosition.x > rightTrigger
-    val isTop = handlePosition.y < topTrigger
-
-    return when {
-        isTop && isLeft -> ReticleDirection.BOTTOM_RIGHT
-        isTop && isRight -> ReticleDirection.BOTTOM_LEFT
-        isLeft -> ReticleDirection.TOP_RIGHT
-        isRight -> ReticleDirection.TOP_LEFT
-        isTop -> ReticleDirection.BOTTOM_LEFT
-        else -> ReticleDirection.TOP
     }
 }
 
@@ -611,15 +572,9 @@ private fun Offset.convertArrowPressToBitmapPosition(
     gesturePointerPosition: Offset,
     bitmapSize: IntSize,
     drawProps: ReticleProps,
-    angle: Float,
+    reticleInnerCircleCenter: Offset,
     moveAmountPx: Int = 1,
 ): Offset {
-    val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        this,
-        drawProps.dimensions,
-        angle
-    )
-
     val innerCircleRadius = drawProps.dimensions.reticleInnerCircleSizePx / 2f
     val placementRadius = (innerCircleRadius + ARROW_PADDING_PX).roundToInt()
 

@@ -17,6 +17,7 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Color
+import com.android.eyedropper.ui.utils.ReticleDirection
 
 /**
  * Wrapper for state values used in drawing the reticle defined in [ScreenshotWithReticle].
@@ -33,4 +34,9 @@ data class TouchscreenReticleState(
      * Whether [ScreenshotWithReticle] is currently receiving drag input.
      */
     val isDragging: Boolean = false,
+
+    /**
+     * The direction of the reticle in respect to the handle.
+     */
+    val reticleDirection: ReticleDirection = ReticleDirection.TOP
 )

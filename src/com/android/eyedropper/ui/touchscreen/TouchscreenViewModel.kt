@@ -19,8 +19,12 @@ package com.android.eyedropper.ui.touchscreen
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.SavedStateHandle
 import com.android.eyedropper.ui.BaseEyeDropperViewModel
+import com.android.eyedropper.ui.utils.ReticleDimensions
+import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -34,17 +38,19 @@ import kotlinx.coroutines.flow.update
  * (1) In contrast to desktop UI, the touchscreen UI reticle dynamically displays the color it
  *     currently hovers over. Thus we persist color at [bitmapPointerPosition] as state
  * (2) In contrast to desktop UI, the touchscreen UI reticle has different states depending on if
- *     it's being dragged (show/hide arrows, show/hide color). Thus we persist if it's being dragged.
+ *     it's being dragged (show/hide arrows, show/hide color). Thus we persist if it's being
+ *     dragged.
  *
  * On initialization, we initialize the reticle to the center.
  */
 @HiltViewModel
 class TouchscreenViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
-) : BaseEyeDropperViewModel(savedStateHandle)
-{
+) : BaseEyeDropperViewModel(savedStateHandle) {
     private var _uiState = MutableStateFlow(TouchscreenReticleState())
     val uiState = _uiState.asStateFlow()
+
+    private var _reticleDimensions: ReticleDimensions? = null
 
     /**
      * Set initial reticle ring color.
@@ -68,6 +74,7 @@ class TouchscreenViewModel @Inject constructor(
     override fun updateBitmapPointerPosition(newOffset: Offset) {
         super.updateBitmapPointerPosition(newOffset)
         updateHoveredColor(newOffset.x, newOffset.y)
+        updateReticleDirection(newOffset)
     }
 
     fun updateDragging(isDragging: Boolean) {
@@ -87,5 +94,49 @@ class TouchscreenViewModel @Inject constructor(
 
     fun updateHoveredColor(colorInt: Int) {
         _uiState.update { it.copy(hoveredColor = colorInt) }
+    }
+
+    fun setReticleDimensions(dimensions: ReticleDimensions) {
+        if (_reticleDimensions == null) {
+            _reticleDimensions = dimensions
+            // Update reticle direction immediately after dimensions are set, if pointer position
+            // exists
+            if (bitmapPointerPosition.value != Offset.Unspecified) {
+                updateReticleDirection(bitmapPointerPosition.value)
+            }
+        }
+    }
+
+    fun updateReticleDirection(handlePosition: Offset) {
+        val dimensions = _reticleDimensions ?: return
+        val bitmap = androidBitmap ?: return
+
+        val referenceBounds = Rect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
+
+        // Get representative reticle dimensions by checking bounds in primary directions.
+        // We pass Offset.Zero for position as we only care about the size (width/height).
+        val horizontalBounds =
+            getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.RIGHT)
+        val verticalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.TOP)
+
+        // Define trigger regions based on reticle dimensions. A region with the width/height of the
+        // reticle is created along the edges of the reference bounds.
+        val leftTrigger = referenceBounds.left + horizontalBounds.width
+        val rightTrigger = referenceBounds.right - horizontalBounds.width
+        val topTrigger = referenceBounds.top + verticalBounds.height
+
+        val isLeft = handlePosition.x < leftTrigger
+        val isRight = handlePosition.x > rightTrigger
+        val isTop = handlePosition.y < topTrigger
+
+        val newDirection = when {
+            isTop && isLeft -> ReticleDirection.BOTTOM_RIGHT
+            isTop && isRight -> ReticleDirection.BOTTOM_LEFT
+            isLeft -> ReticleDirection.TOP_RIGHT
+            isRight -> ReticleDirection.TOP_LEFT
+            isTop -> ReticleDirection.BOTTOM_LEFT
+            else -> ReticleDirection.TOP
+        }
+        _uiState.update { it.copy(reticleDirection = newDirection) }
     }
 }
