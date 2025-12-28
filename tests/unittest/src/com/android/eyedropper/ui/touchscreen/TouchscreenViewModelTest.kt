@@ -18,46 +18,142 @@ package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.android.eyedropper.ui.TestData
+import com.android.eyedropper.ui.utils.ReticleDirection
 import com.google.common.truth.Truth
 import org.junit.Before
 import org.junit.Test
+import org.junit.experimental.runners.Enclosed
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import org.mockito.kotlin.mock
 
+@RunWith(Enclosed::class)
 class TouchscreenViewModelTest {
 
-    private lateinit var viewModel: TouchscreenViewModel
-    private val savedStateHandle = SavedStateHandle()
-    private val mockOnColorSelected: (Int) -> Unit = mock()
-    private val mockOnSelectionCanceled: () -> Unit = mock()
+    @RunWith(Parameterized::class)
+    class GetReticleDirectionTest(private val data: TestParams) {
+        data class TestParams(
+            val position: Offset,
+            val expectedDirection: ReticleDirection
+        )
 
-    @Before
-    fun setUp() {
-        viewModel = TouchscreenViewModel(savedStateHandle)
+        private lateinit var viewModel: TouchscreenViewModel
+
+        @Before
+        fun setUp() {
+            viewModel = TouchscreenViewModel(SavedStateHandle())
+            val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(bitmap, mock(), mock())
+            viewModel.setReticleDimensions(TestData.reticleDimensions)
+        }
+
+        @Test
+        fun testGetReticleDirection() {
+            viewModel.updateReticleDirection(data.position)
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(data.expectedDirection)
+        }
+
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "{0}")
+            fun data(): List<TestParams> {
+                return listOf(
+                    TestParams(Offset(100f, 100f), ReticleDirection.BOTTOM_RIGHT),
+                    TestParams(Offset(900f, 100f), ReticleDirection.BOTTOM_LEFT),
+                    TestParams(Offset(100f, 900f), ReticleDirection.TOP_RIGHT),
+                    TestParams(Offset(900f, 900f), ReticleDirection.TOP_LEFT),
+                    TestParams(Offset(500f, 100f), ReticleDirection.BOTTOM_LEFT),
+                    TestParams(Offset(100f, 500f), ReticleDirection.TOP_RIGHT),
+                    TestParams(Offset(900f, 500f), ReticleDirection.TOP_LEFT),
+                    TestParams(Offset(500f, 900f), ReticleDirection.TOP),
+                    TestParams(Offset(500f, 500f), ReticleDirection.TOP)
+                )
+            }
+        }
     }
 
-    @Test
-    fun updateHoveredColor_validCoordinates_updatesColor() {
-        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-        val testColor = Color.RED
-        bitmap.setPixel(5, 5, testColor)
-        viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+    @RunWith(AndroidJUnit4::class)
+    class OtherTests {
+        private lateinit var viewModel: TouchscreenViewModel
+        private val savedStateHandle = SavedStateHandle()
+        private val mockOnColorSelected: (Int) -> Unit = mock()
+        private val mockOnSelectionCanceled: () -> Unit = mock()
 
-        viewModel.updateHoveredColor(5f, 5f)
+        @Before
+        fun setUp() {
+            viewModel = TouchscreenViewModel(savedStateHandle)
+        }
 
-        Truth.assertThat(viewModel.uiState.value.hoveredColor).isEqualTo(testColor)
-    }
+        @Test
+        fun updateHoveredColor_validCoordinates_updatesColor() {
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            val testColor = Color.RED
+            bitmap.setPixel(5, 5, testColor)
+            viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
 
-    @Test
-    fun updateHoveredColor_outOfBoundsCoordinates_doesNotCrash() {
-        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-        viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.updateHoveredColor(5f, 5f)
 
-        // These coordinates are out of bounds
-        viewModel.updateHoveredColor(15f, 15f)
+            Truth.assertThat(viewModel.uiState.value.hoveredColor).isEqualTo(testColor)
+        }
 
-        // If we reach here, the test has passed because no crash occurred.
-        // We can also assert that the color is the default color.
-        Truth.assertThat(viewModel.uiState.value.hoveredColor).isEqualTo(Color.WHITE)
+        @Test
+        fun updateHoveredColor_outOfBoundsCoordinates_doesNotCrash() {
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+
+            // These coordinates are out of bounds
+            viewModel.updateHoveredColor(15f, 15f)
+
+            // If we reach here, the test has passed because no crash occurred.
+            // We can also assert that the color is the default color.
+            Truth.assertThat(viewModel.uiState.value.hoveredColor).isEqualTo(Color.WHITE)
+        }
+
+        @Test
+        fun setReticleDimensions_initializesAndEnablesDirectionUpdates() {
+            val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+            // Given the pointer is moved to a corner BEFORE dimensions are set
+            viewModel.updateBitmapPointerPosition(Offset(100f, 100f))
+
+            // The direction is NOT updated because dimensions are null
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.TOP)
+
+            // When setReticleDimensions is called
+            viewModel.setReticleDimensions(TestData.reticleDimensions)
+
+            // Then the reticle direction is immediately updated with the current position
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.BOTTOM_RIGHT)
+
+            // When the pointer is moved to another corner
+            viewModel.updateBitmapPointerPosition(Offset(900f, 100f))
+
+            // Then the reticle direction is updated again
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.BOTTOM_LEFT)
+        }
+
+        @Test
+        fun setReticleDimensions_withUnspecifiedPosition_doesNotUpdateDirection() {
+            viewModel.updateBitmapPointerPosition(Offset(100f, 100f))
+            // Given the view model is freshly created and not initialized
+            Truth.assertThat(viewModel.bitmapPointerPosition.value)
+                .isEqualTo(Offset.Unspecified)
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.TOP)
+
+            viewModel.setReticleDimensions(TestData.reticleDimensions)
+
+            // The reticle direction is NOT updated because the position is unspecified
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.TOP)
+        }
     }
 }
