@@ -47,7 +47,7 @@ class TouchscreenViewModelTest {
         fun setUp() {
             viewModel = TouchscreenViewModel(SavedStateHandle())
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, mock(), mock())
+            viewModel.initialize(bitmap, null, mock(), mock())
             viewModel.setReticleDimensions(TestData.reticleDimensions)
         }
 
@@ -94,7 +94,7 @@ class TouchscreenViewModelTest {
             val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
             val testColor = Color.RED
             bitmap.setPixel(5, 5, testColor)
-            viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
 
             viewModel.updateHoveredColor(5f, 5f)
 
@@ -104,7 +104,7 @@ class TouchscreenViewModelTest {
         @Test
         fun updateHoveredColor_outOfBoundsCoordinates_doesNotCrash() {
             val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
 
             // These coordinates are out of bounds
             viewModel.updateHoveredColor(15f, 15f)
@@ -117,7 +117,7 @@ class TouchscreenViewModelTest {
         @Test
         fun setReticleDimensions_initializesAndEnablesDirectionUpdates() {
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
             // Given the pointer is moved to a corner BEFORE dimensions are set
             viewModel.updateBitmapPointerPosition(Offset(100f, 100f))
 
@@ -154,6 +154,34 @@ class TouchscreenViewModelTest {
             // The reticle direction is NOT updated because the position is unspecified
             Truth.assertThat(viewModel.uiState.value.reticleDirection)
                 .isEqualTo(ReticleDirection.TOP)
+        }
+
+        @Test
+        fun initialize_withCursorPosition_setsPositionToCursor() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            val cursorPosition = Offset(50f, 50f)
+
+            viewModel.initialize(
+                bitmap,
+                cursorPosition,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+
+            Truth.assertThat(viewModel.hasCursor.value).isTrue()
+            Truth.assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(cursorPosition)
+        }
+
+        @Test
+        fun initialize_withoutCursorPosition_setsPositionToCenter() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+
+            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
+
+            Truth.assertThat(viewModel.hasCursor.value).isFalse()
+            // Should default to center
+            Truth.assertThat(viewModel.bitmapPointerPosition.value)
+                .isEqualTo(Offset(50f, 50f))
         }
     }
 }
