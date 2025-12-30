@@ -29,6 +29,7 @@ import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.android.eyedropper.R
+import com.android.eyedropper.ui.touchscreen.ReticleStyle
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -87,6 +88,7 @@ data class ReticleDimensions(
     val handleMarginTopPx: Float,
     val controlPanelVerticalOffsetPx: Float,
     val reticleHandleSizePx: Float,
+    val reticleHandleIconSizePx: Float,
 )
 
 data class ReticleConfig(
@@ -152,6 +154,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
     val reticleOutlineColor = MaterialTheme.colorScheme.onSurface
     val reticleBackgroundColor = MaterialTheme.colorScheme.surface
     val handleSizePx = dimensionResource(R.dimen.reticle_handle_size).toPx(density)
+    val handleIconSizePx = dimensionResource(R.dimen.reticle_handle_icon_size).toPx(density)
 
     return remember(density) {
         ReticleProps(
@@ -169,6 +172,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 handleMarginTopPx = handleMarginTopPx,
                 controlPanelVerticalOffsetPx = controlPanelVerticalOffsetPx,
                 reticleHandleSizePx = handleSizePx,
+                reticleHandleIconSizePx = handleIconSizePx,
             ),
             config = ReticleConfig(
                 magnifiedPatchNumPx = magnifiedPatchNumPx,
@@ -252,3 +256,11 @@ fun calculateShortestAngleDifference(currentAngle: Float, targetAngle: Float): F
 }
 
 fun Dp.toPx(density: Density): Float = with(density) { this@toPx.toPx() }
+
+fun ReticleStyle.getHandleCenterOffset(iconSizePx: Float): Offset {
+    return if (this == ReticleStyle.Handle) {
+        Offset.Zero
+    } else {
+        Offset(iconSizePx / 2, 0f)
+    }
+}

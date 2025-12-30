@@ -164,7 +164,8 @@ class TouchscreenViewModel @Inject constructor(
                     reticleStyle = when (inputMode) {
                         InputMode.POINTER, InputMode.KEYBOARD -> ReticleStyle.Icon
                         InputMode.TOUCHSCREEN -> ReticleStyle.Handle
-                    }
+                    },
+                    inputMode = inputMode
                 )
             }
         }

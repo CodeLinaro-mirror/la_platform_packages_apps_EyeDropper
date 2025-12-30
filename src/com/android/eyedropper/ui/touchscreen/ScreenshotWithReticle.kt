@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -93,6 +95,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -111,8 +114,8 @@ import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.ui.utils.ReticleProps
 import com.android.eyedropper.ui.utils.calculateShortestAngleDifference
 import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
+import com.android.eyedropper.ui.utils.getHandleCenterOffset
 import com.android.eyedropper.ui.utils.getReticleDrawProps
-import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.util.InputMode
 import java.util.Locale
 import kotlin.math.cos
@@ -178,8 +181,12 @@ fun ScreenshotWithReticle(
         animatedAngle = animatedAngle
     )
 
+    val handleCenter =
+        bitmapPointerPosition +
+        uiState.reticleStyle.getHandleCenterOffset(drawProps.dimensions.reticleHandleIconSizePx)
+
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        handleCenter = bitmapPointerPosition,
+        handleCenter = handleCenter,
         dimensions = drawProps.dimensions,
         angle = animatedAngle.value
     )
@@ -188,6 +195,7 @@ fun ScreenshotWithReticle(
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px).toFloat()
 
     val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
+    val iconPainter = painterResource(id = R.drawable.ic_eyedropper_icon)
 
     // The fullscreen container that receives input and draws the screenshot and reticle
     Box(modifier = modifier.fillMaxSize()) {
@@ -197,19 +205,32 @@ fun ScreenshotWithReticle(
                 .testTag(ScreenshotWithReticleTestTags.CANVAS)
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { displayedOffset ->
-                            val totalBounds = getReticleTotalBounds(
-                                bitmapPointerPosition,
-                                drawProps.dimensions,
-                                uiState.reticleDirection
-                            )
-                            viewModel.updateDragging(totalBounds.contains(displayedOffset))
+                        onDragStart = { _ ->
+                            viewModel.updateDragging(true)
                         },
                         onDragEnd = { viewModel.updateDragging(false) },
                         onDragCancel = { viewModel.updateDragging(false) },
                         onDrag = { change: PointerInputChange, displayedDrag: Offset ->
-                            if (change.type == PointerType.Touch && uiState.isDragging) {
-                                change.consume()
+                            change.consume()
+
+                            if (change.type == PointerType.Mouse) {
+                                // Mouse/Touchpad: Absolute positioning.
+                                val newBitmapPosition = Offset(
+                                    change.position.x.coerceIn(
+                                        0f,
+                                        (bitmapSize.width - 1).toFloat()
+                                    ),
+                                    change.position.y.coerceIn(
+                                        0f,
+                                        (bitmapSize.height - 1).toFloat()
+                                    )
+                                )
+                                viewModel.updateBitmapPointerPosition(
+                                    newBitmapPosition,
+                                    InputMode.POINTER
+                                )
+                            } else {
+                                // Touchscreen: Relative positioning.
                                 val newBitmapPosition =
                                     bitmapPointerPosition.convertDragToBitmapPosition(
                                         displayedDrag,
@@ -228,10 +249,16 @@ fun ScreenshotWithReticle(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent()
-                            val newPos = event.changes.first().position
+                            val change = event.changes.first()
+                            val newPos = change.position
                             when (event.type) {
                                 PointerEventType.Move -> {
-                                    viewModel.updateBitmapPointerPosition(newPos, InputMode.POINTER)
+                                    if (!change.pressed) {
+                                        viewModel.updateBitmapPointerPosition(
+                                            newPos,
+                                            InputMode.POINTER
+                                        )
+                                    }
                                 }
 
                                 PointerEventType.Enter -> {
@@ -245,12 +272,14 @@ fun ScreenshotWithReticle(
                         }
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(uiState.inputMode) {
                     // Choose this over .clickable() because clickable doesn't provide click
                     // location, so this provides slightly higher precision than mousePosition
                     detectTapGestures { offset ->
-                        // Bitmap#getPixel requires Int
-                        viewModel.sendColorResult?.invoke()
+                        if (uiState.inputMode != InputMode.TOUCHSCREEN) {
+                            // Bitmap#getPixel requires Int
+                            viewModel.sendColorResult?.invoke()
+                        }
                     }
                 }
                 .onKeyEvent { keyEvent ->
@@ -319,10 +348,12 @@ fun ScreenshotWithReticle(
             if (uiState.showReticle) {
                 drawTouchscreenReticle(
                     screenshotBitmap = imageBitmap,
-                    center = bitmapPointerPosition,
+                    handleCenter = handleCenter,
                     drawProps = drawProps,
                     bitmapPointerPositionPx = bitmapPointerPosition,
                     reticleAngle = animatedAngle.value,
+                    reticleStyle = uiState.reticleStyle,
+                    iconPainter = iconPainter
                 )
             }
         }
@@ -597,15 +628,18 @@ private fun DrawScope.drawScreenshot(
  */
 private fun DrawScope.drawTouchscreenReticle(
     screenshotBitmap: ImageBitmap,
-    center: Offset,
+    handleCenter: Offset,
     drawProps: ReticleProps,
     bitmapPointerPositionPx: Offset,
     reticleAngle: Float,
+    reticleStyle: ReticleStyle,
+    iconPainter: Painter
 ) {
     val dimensions = drawProps.dimensions
+    val iconSize = dimensions.reticleHandleIconSizePx
 
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        handleCenter = center,
+        handleCenter = handleCenter,
         dimensions = dimensions,
         angle = reticleAngle
     )
@@ -620,12 +654,20 @@ private fun DrawScope.drawTouchscreenReticle(
     )
 
     // Draggable handle
-    drawCircle(
-        color = drawProps.config.reticleBackgroundColor,
-        radius = dimensions.reticleHandleSizePx / 2,
-        center = center,
-        style = Stroke(width = dimensions.reticleHandleStrokeWidth)
-    )
+    if (reticleStyle == ReticleStyle.Icon) {
+        translate(left = bitmapPointerPositionPx.x, top = bitmapPointerPositionPx.y - iconSize) {
+            with(iconPainter) {
+                draw(size = Size(iconSize, iconSize))
+            }
+        }
+    } else {
+        drawCircle(
+            color = drawProps.config.reticleBackgroundColor,
+            radius = dimensions.reticleHandleSizePx / 2,
+            center = handleCenter,
+            style = Stroke(width = dimensions.reticleHandleStrokeWidth)
+        )
+    }
 }
 
 /**

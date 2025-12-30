@@ -18,6 +18,7 @@ package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Color
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.util.InputMode
 
 /**
  * Defines the visual style of the reticle.
@@ -69,5 +70,10 @@ data class TouchscreenReticleState(
     /**
      * Whether the reticle should be visible.
      */
-    val showReticle: Boolean = true
+    val showReticle: Boolean = true,
+
+    /**
+     * The current input mode.
+     */
+    val inputMode: InputMode = InputMode.TOUCHSCREEN
 )
