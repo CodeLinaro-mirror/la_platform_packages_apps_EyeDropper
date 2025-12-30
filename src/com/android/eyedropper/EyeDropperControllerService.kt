@@ -61,10 +61,6 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "EyeDropperController"
 
-enum class Mode {
-    DESKTOP, TOUCHSCREEN
-}
-
 // Bundle UI resources needed per display
 data class DisplayComponents(
     val windowManager: WindowManager,
@@ -101,7 +97,6 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
     @VisibleForTesting
     val displayIdToDisplayComponentsMap: MutableMap<Int, DisplayComponents> = mutableMapOf()
-    private lateinit var mode: Mode
 
     /**
      * ViewModelStoreOwner/SavedStateRegistryOwner implementations required for LifecycleService.
@@ -180,7 +175,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         if (hasOverlayShown) return
         hasOverlayShown = true
 
-        mode = if (inputHelper.isDesktopMode()) Mode.DESKTOP else Mode.TOUCHSCREEN
+        val isDesktopMode = inputHelper.isDesktopMode()
 
         displayIds = displayIdToDeferredScreenshotMap.keys
         if (displayIds.isEmpty()) throw RuntimeException("Desktop mode finds no displays present")
@@ -199,7 +194,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         // (guarantees that only one cursor rendered), which is not true if we poll any later, or
         // if each display tries to poll individually.
         val cursorInfo = inputHelper.getCursorPosition(displayIds)
-        if (mode == Mode.DESKTOP && cursorInfo == null) {
+        if (isDesktopMode && cursorInfo == null) {
             throw RuntimeException("Desktop mode finds no cursors present.")
         }
 
@@ -214,7 +209,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                 displayId,
                 wrappedOnSelectColor,
                 wrappedOnAbort,
-                cursorPosition = cursorPosition
+                cursorPosition = cursorPosition,
+                isDesktopMode
             )
         }
 
@@ -271,7 +267,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         displayId: Int,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
-        cursorPosition: Offset? = null
+        cursorPosition: Offset? = null,
+        isDesktopMode: Boolean
     ) {
         Log.d(TAG, "Initializing overlay view for display $displayId...")
 
@@ -292,17 +289,13 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
             try {
                 selectColorView.setContent {
-                    when (mode) {
-                        Mode.DESKTOP -> {
-                            DesktopSelectColorOverlay(displayComponent.touchscreenViewModel)
-                        }
-
-                        Mode.TOUCHSCREEN -> {
-                            MaterialTheme {
-                                ScreenshotWithReticle(
-                                    viewModel = displayComponent.touchscreenViewModel
-                                )
-                            }
+                    if (isDesktopMode) {
+                        DesktopSelectColorOverlay(displayComponent.touchscreenViewModel)
+                    } else {
+                        MaterialTheme {
+                            ScreenshotWithReticle(
+                                viewModel = displayComponent.touchscreenViewModel
+                            )
                         }
                     }
                 }
