@@ -53,10 +53,18 @@ class TouchscreenViewModel @Inject constructor(
     private var reticleDimensions: ReticleDimensions? = null
 
     /**
+     * The display with the cursor will display its reticle. Correctness is guaranteed by the fact
+     * that there can only be one pointer.
+     */
+    private var _hasCursor = MutableStateFlow(false)
+    val hasCursor = _hasCursor.asStateFlow()
+
+    /**
      * Set initial reticle ring color.
      */
-    override fun initialize(
+    fun initialize(
         bitmap: Bitmap,
+        cursorPosition: Offset?, // If null, then this display doesn't have the cursor
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit
     ) {
@@ -64,11 +72,11 @@ class TouchscreenViewModel @Inject constructor(
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
         // If first init, initialize reticle to center. Else super.init wouldve restored already
         if (isFirstInititialization && bitmapPointerPosition.value == Offset.Unspecified) {
-            val initialX = bitmap.width / 2f
-            val initialY = bitmap.height / 2f
-            updateBitmapPointerPosition(Offset(initialX, initialY))
-            updateHoveredColor(initialX, initialY)
+            val initialPosition = cursorPosition ?: Offset(bitmap.width / 2f, bitmap.height / 2f)
+            updateBitmapPointerPosition(initialPosition)
+            updateHoveredColor(initialPosition.x, initialPosition.y)
         }
+        updateHasCursor(cursorPosition != null)
     }
 
     override fun updateBitmapPointerPosition(newOffset: Offset) {
@@ -138,5 +146,9 @@ class TouchscreenViewModel @Inject constructor(
             else -> ReticleDirection.TOP
         }
         _uiState.update { it.copy(reticleDirection = newDirection) }
+    }
+
+    fun updateHasCursor(hasCursor: Boolean) {
+        _hasCursor.value = hasCursor
     }
 }
