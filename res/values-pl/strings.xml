@@ -19,12 +19,8 @@
     <string name="app_name" msgid="6485689561000974154">"Zakraplacz"</string>
     <string name="color_picker_cancel_button_text" msgid="4117678766375878116">"Anuluj"</string>
     <string name="color_picker_apply_button_text" msgid="6938973276178624128">"Zastosuj"</string>
-    <!-- no translation found for color_picker_move_up_button_text (277047984049078825) -->
-    <skip />
-    <!-- no translation found for color_picker_move_down_button_text (2980968026394908307) -->
-    <skip />
-    <!-- no translation found for color_picker_move_left_button_text (5354096510621766891) -->
-    <skip />
-    <!-- no translation found for color_picker_move_right_button_text (3811019276376031699) -->
-    <skip />
+    <string name="color_picker_move_up_button_text" msgid="277047984049078825">"W górę"</string>
+    <string name="color_picker_move_down_button_text" msgid="2980968026394908307">"W dół"</string>
+    <string name="color_picker_move_left_button_text" msgid="5354096510621766891">"W lewo"</string>
+    <string name="color_picker_move_right_button_text" msgid="3811019276376031699">"W prawo"</string>
 </resources>
