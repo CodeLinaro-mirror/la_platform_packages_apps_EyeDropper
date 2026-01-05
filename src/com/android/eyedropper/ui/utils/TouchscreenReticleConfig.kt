@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
@@ -89,15 +90,18 @@ data class ReticleDimensions(
     val controlPanelVerticalOffsetPx: Float,
     val reticleHandleSizePx: Float,
     val reticleHandleIconSizePx: Float,
+    val reticleShadowRadiusPx: Float,
+    val reticleShadowDyPx: Float,
 )
 
 data class ReticleConfig(
     val magnifiedPatchNumPx: Int,
     val keyMoveAmountPx: Int,
-    val googleGrey400: Color,
     val containerColor: Color,
     val reticleOutlineColor: Color,
     val reticleBackgroundColor: Color,
+    val reticleShadowColor: Color,
+    val iconBitmap: ImageBitmap,
 )
 
 // Data class to hold pre-loaded resources and pixel dimensions
@@ -143,8 +147,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
 
     val handleMarginTopPx = dimensionResource(R.dimen.reticle_handle_view_margin_top).toPx(density)
 
-    val googleGrey400 = colorResource(R.color.google_grey400)
-    val containerColor = colorResource(R.color.screenshot_image_view_container_bg_color)
+    val containerColor = MaterialTheme.colorScheme.surfaceVariant
 
     val magnifiedPatchNumPx = integerResource(R.integer.touchscreen_magnified_patch_num_px)
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px)
@@ -152,11 +155,17 @@ fun getReticleDrawProps(density: Density): ReticleProps {
         R.dimen.control_panel_vertical_offset
     ).toPx(density)
     val reticleOutlineColor = MaterialTheme.colorScheme.onSurface
-    val reticleBackgroundColor = MaterialTheme.colorScheme.surface
+    val reticleBackgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val reticleShadowColor = colorResource(R.color.reticle_shadow_color)
     val handleSizePx = dimensionResource(R.dimen.reticle_handle_size).toPx(density)
     val handleIconSizePx = dimensionResource(R.dimen.reticle_handle_icon_size).toPx(density)
 
-    return remember(density) {
+    val reticleShadowRadiusPx = dimensionResource(R.dimen.reticle_shadow_radius).toPx(density)
+    val reticleShadowDyPx = dimensionResource(R.dimen.reticle_shadow_dy).toPx(density)
+
+    val iconBitmap = ComposableDrawableLoader.drawableToBitmap(R.drawable.ic_eyedropper_icon)
+
+    return remember(density, reticleOutlineColor, reticleBackgroundColor, containerColor) {
         ReticleProps(
             dimensions = ReticleDimensions(
                 reticleBackgroundWidthPx = reticleBackgroundWidthPx,
@@ -173,14 +182,17 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 controlPanelVerticalOffsetPx = controlPanelVerticalOffsetPx,
                 reticleHandleSizePx = handleSizePx,
                 reticleHandleIconSizePx = handleIconSizePx,
+                reticleShadowRadiusPx = reticleShadowRadiusPx,
+                reticleShadowDyPx = reticleShadowDyPx,
             ),
             config = ReticleConfig(
                 magnifiedPatchNumPx = magnifiedPatchNumPx,
                 keyMoveAmountPx = keyMoveAmountPx,
-                googleGrey400 = googleGrey400,
                 containerColor = containerColor,
                 reticleOutlineColor = reticleOutlineColor,
                 reticleBackgroundColor = reticleBackgroundColor,
+                reticleShadowColor = reticleShadowColor,
+                iconBitmap = iconBitmap,
             )
         )
     }

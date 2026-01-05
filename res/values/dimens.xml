@@ -33,10 +33,14 @@
     <dimen name="reticle_handle_stroke_width">4dp</dimen>
     <dimen name="reticle_handle_view_margin_top">8dp</dimen>
 
+    <dimen name="reticle_shadow_radius">8dp</dimen>
+    <dimen name="reticle_shadow_dy">4dp</dimen>
+
     <dimen name="control_panel_vertical_offset">28dp</dimen>
     <dimen name="controls_width">174dp</dimen>
     <dimen name="controls_height">48dp</dimen>
     <dimen name="controls_corner_radius">100dp</dimen>
+    <dimen name="controls_shadow_elevation">8dp</dimen>
     <dimen name="controls_text_width">62dp</dimen>
     <dimen name="controls_text_height">20dp</dimen>
     <dimen name="controls_spacer_width_small">8dp</dimen>

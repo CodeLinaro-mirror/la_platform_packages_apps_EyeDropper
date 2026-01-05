@@ -34,5 +34,7 @@ object TestData {
         reticleCenterPixelHighlightStrokeWidth = 4f,
         reticleHandleStrokeWidth = 4f,
         reticleHandleIconSizePx = 50f,
+        reticleShadowRadiusPx = 8f,
+        reticleShadowDyPx = 4f,
     )
 }
