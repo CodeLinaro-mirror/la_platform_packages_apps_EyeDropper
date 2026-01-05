@@ -48,10 +48,10 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
-import com.android.eyedropper.ui.desktop.DesktopSelectColorOverlay
 import com.android.eyedropper.ui.touchscreen.ScreenshotWithReticle
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.util.InputHelper
+import com.android.eyedropper.util.InputMode
 import com.android.eyedropper.util.WindowHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -280,23 +280,21 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             val windowManager = displayComponent.windowManager
             val viewModel = displayComponent.touchscreenViewModel
 
+            val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
             viewModel.initialize(
                 screenshotBitmap,
                 cursorPosition,
+                initialInputMode,
                 onColorSelected,
                 onSelectionCanceled
             )
 
             try {
                 selectColorView.setContent {
-                    if (isDesktopMode) {
-                        DesktopSelectColorOverlay(displayComponent.touchscreenViewModel)
-                    } else {
-                        MaterialTheme {
-                            ScreenshotWithReticle(
-                                viewModel = displayComponent.touchscreenViewModel
-                            )
-                        }
+                    MaterialTheme {
+                        ScreenshotWithReticle(
+                            viewModel = displayComponent.touchscreenViewModel
+                        )
                     }
                 }
                 windowHelper.addFocusedTransparentOverlay(windowManager, selectColorView)
