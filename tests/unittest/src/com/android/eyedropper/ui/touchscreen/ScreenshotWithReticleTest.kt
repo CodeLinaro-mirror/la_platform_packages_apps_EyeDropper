@@ -100,6 +100,9 @@ class ScreenshotWithReticleTest {
 
         @Test
         fun screenshotWithReticle_onClick_callsCallback() {
+            // Set inputMode to POINTER to allow click at any spot to send result
+            uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
+
             composeTestRule.setContent {
                 ScreenshotWithReticle(viewModel = mockViewModel)
             }

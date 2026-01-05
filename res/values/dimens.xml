@@ -29,6 +29,7 @@
     <dimen name="reticle_magnify_view_outer_ring_width">23dp</dimen>
 
     <dimen name="reticle_handle_size">40dp</dimen>
+    <dimen name="reticle_handle_icon_size">22dp</dimen>
     <dimen name="reticle_handle_stroke_width">4dp</dimen>
     <dimen name="reticle_handle_view_margin_top">8dp</dimen>
 
