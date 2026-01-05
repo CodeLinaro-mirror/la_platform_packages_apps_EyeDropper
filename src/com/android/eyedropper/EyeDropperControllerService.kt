@@ -48,7 +48,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
-import com.android.eyedropper.ui.touchscreen.ScreenshotWithReticle
+import com.android.eyedropper.ui.touchscreen.TouchscreenReticle
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.InputMode
@@ -292,7 +292,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             try {
                 selectColorView.setContent {
                     MaterialTheme {
-                        ScreenshotWithReticle(
+                        TouchscreenReticle(
                             viewModel = displayComponent.touchscreenViewModel
                         )
                     }
