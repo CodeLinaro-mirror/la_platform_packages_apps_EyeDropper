@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -153,6 +154,24 @@ class TouchscreenReticleTest {
             }
             composeTestRule.onNodeWithContentDescription("Cancel").performClick()
             verify(mockViewModel.sendAbortResult)?.invoke()
+        }
+
+        @Test
+        fun touchscreenReticle_elements_areFocusable() {
+            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            // Verify Control buttons are focusable
+            composeTestRule.onNodeWithContentDescription("Apply").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Cancel").assertHasClickAction()
+
+            // Verify Arrow buttons are focusable
+            composeTestRule.onNodeWithContentDescription("Up").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Down").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Left").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Right").assertHasClickAction()
         }
 
         @Test

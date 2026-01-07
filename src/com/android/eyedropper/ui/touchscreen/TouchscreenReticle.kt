@@ -23,6 +23,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -59,8 +61,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -219,6 +225,7 @@ fun TouchscreenReticle(
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->
+                            focusRequester.requestFocus()
                             viewModel.updateDragging(true)
                         },
                         onDragEnd = { viewModel.updateDragging(false) },
@@ -267,6 +274,7 @@ fun TouchscreenReticle(
                             when (event.type) {
                                 PointerEventType.Move -> {
                                     if (!change.pressed) {
+                                        focusRequester.requestFocus()
                                         viewModel.updateBitmapPointerPosition(
                                             newPos,
                                             InputMode.POINTER
@@ -289,6 +297,7 @@ fun TouchscreenReticle(
                     // Choose this over .clickable() because clickable doesn't provide click
                     // location, so this provides slightly higher precision than mousePosition
                     detectTapGestures { offset ->
+                        focusRequester.requestFocus()
                         if (uiState.inputMode != InputMode.TOUCHSCREEN) {
                             // Bitmap#getPixel requires Int
                             viewModel.sendColorResult?.invoke()
@@ -485,9 +494,10 @@ private fun ArrowButton(
                 )
                 IntOffset(position.x.roundToInt(), position.y.roundToInt())
             }
+            .clip(CircleShape)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = onTap,
                 onLongClick = onLongPress
             ),
@@ -593,7 +603,9 @@ private fun Controls(
                 Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
                 FilledIconButton(
                     onClick = onApply,
-                    modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
+                    modifier = Modifier
+                        .size(dimensionResource(R.dimen.controls_icon_button_size))
+                        .focusRing(MaterialTheme.colorScheme.primary)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
@@ -603,7 +615,9 @@ private fun Controls(
                 Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
                 FilledIconButton(
                     onClick = onCancel,
-                    modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
+                    modifier = Modifier
+                        .size(dimensionResource(R.dimen.controls_icon_button_size))
+                        .focusRing(MaterialTheme.colorScheme.primary)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -929,4 +943,25 @@ fun getReticleInnerCircleCenter(
     val circleCenterY =
         handleCenter.y + distanceToCircle * sin(angleInRadians).toFloat()
     return Offset(circleCenterX, circleCenterY)
+}
+
+private fun Modifier.focusRing(color: Color) = composed {
+    val strokeWidth = dimensionResource(R.dimen.focus_ring_stroke_width).value
+    val inset = dimensionResource(R.dimen.focus_ring_inset).value
+    var isFocused by remember { mutableStateOf(false) }
+    this
+        .onFocusChanged { isFocused = it.isFocused }
+        .drawWithContent {
+            drawContent()
+            if (isFocused) {
+                val strokeWidthPx = strokeWidth * density
+                val insetPx = inset * density
+                val radius = (size.minDimension / 2) - insetPx - (strokeWidthPx / 2)
+                drawCircle(
+                    color = color,
+                    radius = radius,
+                    style = Stroke(width = strokeWidthPx)
+                )
+            }
+        }
 }
