@@ -18,7 +18,9 @@ package com.android.eyedropper.ui.utils
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
+import com.android.eyedropper.ui.touchscreen.ReticleStyle
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
@@ -161,6 +163,30 @@ class ScreenshotWithReticleConfigTest {
                     TestParams(180f, 0f, -180f)
                 )
             }
+        }
+    }
+
+    @RunWith(AndroidJUnit4::class)
+    class GetHandleCenterOffsetTest {
+        @Test
+        fun getHandleCenterOffset_handleStyle_returnsZero() {
+            val style = ReticleStyle.Handle
+            val iconSizePx = 50f
+
+            val offset = style.getHandleCenterOffset(iconSizePx)
+
+            assertThat(offset).isEqualTo(Offset.Zero)
+        }
+
+        @Test
+        fun getHandleCenterOffset_iconStyle_returnsOffset() {
+            val style = ReticleStyle.Icon
+            val iconSizePx = 50f
+
+            val offset = style.getHandleCenterOffset(iconSizePx)
+
+            // Should be offset by half the icon size in X, and 0 in Y
+            assertThat(offset).isEqualTo(Offset(25f, 0f))
         }
     }
 }

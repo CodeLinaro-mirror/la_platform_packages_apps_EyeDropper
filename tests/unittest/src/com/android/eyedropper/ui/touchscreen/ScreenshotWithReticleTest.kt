@@ -10,7 +10,7 @@
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the a specific language governing permissions and
+ * See the License for the specific language governing permissions and
  * limitations under the License.
  */
 
@@ -24,17 +24,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.util.InputMode
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +82,62 @@ class ScreenshotWithReticleTest {
         }
 
         @Test
+        fun screenshotWithReticle_onLaunch_takesFocus() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .assertExists()
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .assertIsFocused()
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .assertIsDisplayed()
+        }
+
+        @Test
+        fun screenshotWithReticle_onClick_callsCallback() {
+            // Set inputMode to POINTER to allow click at any spot to send result
+            uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
+
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .performClick()
+
+            verify(mockViewModel.sendColorResult)?.invoke()
+        }
+
+        @Test
+        fun screenshotWithReticle_onEnter_callsCallback() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.Enter) }
+
+            verify(mockViewModel.sendColorResult)?.invoke()
+        }
+
+        @Test
+        fun screenshotWithReticle_onEsc_aborts() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.Escape) }
+
+            verify(mockViewModel.sendAbortResult)?.invoke()
+        }
+
+        @Test
         fun screenshotWithReticle_controlBar_selectClicked() {
             composeTestRule.setContent {
                 ScreenshotWithReticle(viewModel = mockViewModel)
@@ -99,12 +164,60 @@ class ScreenshotWithReticleTest {
         }
 
         @Test
-        fun screenshotWithReticle_whenDragging_arrowButtonsOverlayNotDisplayed() {
-            uiStateStateFlow.value = TouchscreenReticleState(isDragging = true)
+        fun screenshotWithReticle_showControlsFalse_hidesButtonsPreservesText() {
+            // Set showControls to false
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = false, hoveredColor = 0xFF0000)
             composeTestRule.setContent {
                 ScreenshotWithReticle(viewModel = mockViewModel)
             }
-            composeTestRule.onNodeWithTag("arrowButtonsOverlay").assertDoesNotExist()
+
+            // Buttons should not exist
+            composeTestRule.onNodeWithContentDescription("Apply").assertDoesNotExist()
+            composeTestRule.onNodeWithContentDescription("Cancel").assertDoesNotExist()
+
+            // Text should still exist (e.g. #FF0000)
+            composeTestRule.onNodeWithText("#FF0000").assertExists()
+        }
+
+        @Test
+        fun screenshotWithReticle_showControlsTrue_showsButtonsAndText() {
+            // Set showControls to true
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+
+            // Buttons should exist
+            composeTestRule.onNodeWithContentDescription("Apply").assertExists()
+            composeTestRule.onNodeWithContentDescription("Cancel").assertExists()
+
+            // Text should exist
+            composeTestRule.onNodeWithText("#00FF00").assertExists()
+        }
+
+        @OptIn(ExperimentalTestApi::class)
+        @Test
+        fun screenshotWithReticle_pointerEnterExit_updatesCursorVisibility() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .performMouseInput {
+                    enter(Offset(100f, 100f))
+                }
+            composeTestRule.waitForIdle()
+            verify(mockViewModel).updateHasCursor(true)
+
+            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+                .performMouseInput {
+                    exit(Offset(100f, 100f))
+                }
+            composeTestRule.waitForIdle()
+            verify(mockViewModel).updateHasCursor(false)
         }
 
         @Test
@@ -177,7 +290,10 @@ class ScreenshotWithReticleTest {
             pointerPositionStateFlow.value = testParams.initialPosition
             composeTestRule.setContent { ScreenshotWithReticle(viewModel = mockViewModel) }
             composeTestRule.onNodeWithContentDescription(testParams.direction).performClick()
-            verify(mockViewModel).updateBitmapPointerPosition(testParams.expectedTapOffset)
+            verify(mockViewModel).updateBitmapPointerPosition(
+                testParams.expectedTapOffset,
+                InputMode.TOUCHSCREEN
+            )
         }
 
         @Test
@@ -186,7 +302,10 @@ class ScreenshotWithReticleTest {
             composeTestRule.setContent { ScreenshotWithReticle(viewModel = mockViewModel) }
             composeTestRule.onNodeWithContentDescription(testParams.direction)
                 .performTouchInput { longClick() }
-            verify(mockViewModel).updateBitmapPointerPosition(testParams.expectedLongPressOffset)
+            verify(mockViewModel).updateBitmapPointerPosition(
+                testParams.expectedLongPressOffset,
+                InputMode.TOUCHSCREEN
+            )
         }
 
         companion object {
