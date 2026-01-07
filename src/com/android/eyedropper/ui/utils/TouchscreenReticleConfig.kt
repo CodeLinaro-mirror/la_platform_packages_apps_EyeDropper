@@ -87,6 +87,7 @@ data class ReticleDimensions(
     val reticleRingWidthPx: Float,
     val handleMarginTopPx: Float,
     val controlPanelVerticalOffsetPx: Float,
+    val controlsHeightPx: Float,
     val reticleHandleSizePx: Float,
     val reticleHandleIconSizePx: Float,
 )
@@ -151,6 +152,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
     val controlPanelVerticalOffsetPx = dimensionResource(
         R.dimen.control_panel_vertical_offset
     ).toPx(density)
+    val controlsHeightPx = dimensionResource(R.dimen.controls_height).toPx(density)
     val reticleOutlineColor = MaterialTheme.colorScheme.onSurface
     val reticleBackgroundColor = MaterialTheme.colorScheme.surface
     val handleSizePx = dimensionResource(R.dimen.reticle_handle_size).toPx(density)
@@ -171,6 +173,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 reticleRingWidthPx = reticleRingWidthPx,
                 handleMarginTopPx = handleMarginTopPx,
                 controlPanelVerticalOffsetPx = controlPanelVerticalOffsetPx,
+                controlsHeightPx = controlsHeightPx,
                 reticleHandleSizePx = handleSizePx,
                 reticleHandleIconSizePx = handleIconSizePx,
             ),
