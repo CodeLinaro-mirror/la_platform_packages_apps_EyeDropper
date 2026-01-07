@@ -203,14 +203,14 @@ class ScreenshotWithReticleTest {
             @Parameterized.Parameters(name = "{0}")
             fun data(): List<TestParams> {
                 return listOf(
-                    TestParams(0f, Offset(735f, 500f)),
-                    TestParams(45f, Offset(666.17f, 666.17f)),
-                    TestParams(90f, Offset(500f, 735f)),
-                    TestParams(135f, Offset(333.83f, 666.17f)),
-                    TestParams(-180f, Offset(265f, 500f)),
-                    TestParams(-135f, Offset(333.83f, 333.83f)),
-                    TestParams(-90f, Offset(500f, 265f)),
-                    TestParams(-45f, Offset(666.17f, 333.83f))
+                    TestParams(0f, Offset(711.42f, 500f)),
+                    TestParams(45f, Offset(649.5f, 649.5f)),
+                    TestParams(90f, Offset(500f, 711.42f)),
+                    TestParams(135f, Offset(350.5f, 649.5f)),
+                    TestParams(-180f, Offset(288.58f, 500f)),
+                    TestParams(-135f, Offset(350.5f, 350.5f)),
+                    TestParams(-90f, Offset(500f, 288.58f)),
+                    TestParams(-45f, Offset(649.5f, 350.5f))
                 )
             }
         }

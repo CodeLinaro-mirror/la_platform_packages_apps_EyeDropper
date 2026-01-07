@@ -16,8 +16,6 @@
 
 package com.android.eyedropper.ui.touchscreen
 
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffColorFilter
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -25,11 +23,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -47,14 +49,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asComposeColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -65,13 +68,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.roundToIntSize
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
 import com.android.eyedropper.ui.utils.ARROW_PADDING_PX
@@ -86,10 +92,10 @@ import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.ui.utils.isWithinArrow
 import java.util.Locale
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 object ScreenshotWithReticleTestTags {
     const val CANVAS = "canvas"
@@ -147,8 +153,6 @@ fun ScreenshotWithReticle(
         angle = animatedAngle.value
     )
 
-    val reticleBackgroundColor = MaterialTheme.colorScheme.surface
-
     // The fullscreen container that receives input and draws the screenshot and reticle
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(
@@ -180,7 +184,7 @@ fun ScreenshotWithReticle(
                         }
                     )
                 }
-                .pointerInput(Unit) {
+                .pointerInput(reticleInnerCircleCenter) {
                     val keyMoveAmountPx = drawProps.config.keyMoveAmountPx
                     detectTapGestures(
                         onTap = { tapPosition -> // Move 1 pixel on tap
@@ -217,8 +221,7 @@ fun ScreenshotWithReticle(
                 uiState = uiState,
                 drawProps = drawProps,
                 bitmapPointerPositionPx = bitmapPointerPosition,
-                reticleInnerCircleCenter = reticleInnerCircleCenter, // Pass hoisted value
-                reticleBackgroundColor = reticleBackgroundColor
+                reticleAngle = animatedAngle.value,
             )
         }
 
@@ -305,37 +308,51 @@ private fun Controls(
 ) {
     Row(
         modifier = modifier
+            .width(dimensionResource(R.dimen.controls_width))
+            .height(dimensionResource(R.dimen.controls_height))
             .background(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                shape = RoundedCornerShape(16.dp)
-            )
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius))
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
     ) {
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
         Text(
             text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.headlineSmall,
-            fontFamily = FontFamily.Monospace
+            modifier = Modifier
+                .width(dimensionResource(R.dimen.controls_text_width))
+                .height(dimensionResource(R.dimen.controls_text_height)),
+            style = TextStyle(
+                fontSize = dimensionResource(R.dimen.static_title_small_size).value.sp,
+                lineHeight = dimensionResource(R.dimen.static_title_small_line_height).value.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight(700),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         )
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
         IconButton(
             onClick = onApply,
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            ),
+            modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
         ) {
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = stringResource(R.string.color_picker_apply_button_text)
             )
         }
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
         IconButton(
             onClick = onCancel,
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            ),
+            modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
@@ -369,149 +386,35 @@ private fun DrawScope.drawTouchscreenReticle(
     uiState: TouchscreenReticleState,
     drawProps: ReticleProps,
     bitmapPointerPositionPx: Offset,
-    reticleInnerCircleCenter: Offset,
-    reticleBackgroundColor: Color
+    reticleAngle: Float,
 ) {
     val dimensions = drawProps.dimensions
     val bitmaps = drawProps.bitmaps
-    val config = drawProps.config
 
-    val handleSize = Size(dimensions.handleWidthPx, dimensions.handleHeightPx).roundToIntSize()
-    val handleLeftX = center.x - dimensions.handleWidthPx / 2
-    val handleTopY = center.y - dimensions.handleHeightPx / 2
-    val handleTopLeft = Offset(handleLeftX, handleTopY).round()
-
-    // Derive angle from center and reticleInnerCircleCenter
-    val angleRad = atan2(
-        reticleInnerCircleCenter.y - center.y,
-        reticleInnerCircleCenter.x - center.x
-    )
-    val rotationDegrees = Math.toDegrees(angleRad.toDouble()).toFloat() + 90f
-
-    // Work backwards to find the background's position based on the inner circle's center.
-    val backgroundOffsetX = -dimensions.reticleBackgroundWidthPx / 2
-    val backgroundOffsetY =
-        -(dimensions.reticleRingWidthPx + dimensions.reticleInnerCircleSizePx / 2)
-    val reticleBackgroundTopLeft =
-        reticleInnerCircleCenter + Offset(backgroundOffsetX, backgroundOffsetY)
-
-    val reticleBackgroundSize = Size(
-        dimensions.reticleBackgroundWidthPx,
-        dimensions.reticleBackgroundHeightPx
-    ).roundToIntSize()
-
-    val reticleInnerCircleTopLeft = Offset(
-        reticleInnerCircleCenter.x - dimensions.reticleInnerCircleSizePx / 2,
-        reticleInnerCircleCenter.y - dimensions.reticleInnerCircleSizePx / 2
-    )
-    val reticleInnerCircleSize = Size(
-        dimensions.reticleInnerCircleSizePx,
-        dimensions.reticleInnerCircleSizePx
-    ).roundToIntSize()
-
-    // Calculate the size of one pixel from the source image in the destination magnifier
-    val magnifiedPatchNumPx = config.magnifiedPatchNumPx
-    val magnifiedPixelSize = dimensions.reticleInnerCircleSizePx / magnifiedPatchNumPx
-    val centerPixelTopLeft = Offset(
-        reticleInnerCircleCenter.x - magnifiedPixelSize / 2f,
-        reticleInnerCircleCenter.y - magnifiedPixelSize / 2f
+    val reticleInnerCircleCenter = getReticleInnerCircleCenter(
+        handleCenter = center,
+        dimensions = dimensions,
+        angle = reticleAngle
     )
 
-    // 1) Draw background
-    rotate(
-        degrees = rotationDegrees,
-        pivot = reticleInnerCircleCenter
-    ) {
-        drawImage(
-            image = bitmaps.reticleBackgroundBitmap,
-            dstOffset = reticleBackgroundTopLeft.round(),
-            dstSize = reticleBackgroundSize,
-            // Use same color filter as a11y scanner; apply beneath the source
-            colorFilter = PorterDuffColorFilter(
-                if (uiState.isDragging) uiState.hoveredColor else reticleBackgroundColor.toArgb(),
-                PorterDuff.Mode.SRC_IN
-            ).asComposeColorFilter()
-        )
-    }
+    drawReticleBackground(reticleInnerCircleCenter, reticleAngle, drawProps)
 
-    // 2) Magnified Image (clipped to inner circle)
-    val innerCirclePath = Path().apply {
-        addOval(
-            Rect(
-                center = reticleInnerCircleCenter,
-                radius = dimensions.reticleInnerCircleSizePx / 2
-            ),
-        )
-    }
-    clipPath(innerCirclePath) {
-        val patchRadiusPx = magnifiedPatchNumPx / 2.0f
+    drawMagnifiedContent(
+        screenshotBitmap,
+        bitmapPointerPositionPx,
+        reticleInnerCircleCenter,
+        drawProps
+    )
 
-        val magnifiedPatchTopLeft = Offset(
-            bitmapPointerPositionPx.x - patchRadiusPx,
-            bitmapPointerPositionPx.y - patchRadiusPx
-        ).round()
-        val magnifiedPatchSize = IntSize(magnifiedPatchNumPx, magnifiedPatchNumPx)
-        // (2a) Apply a base background color that is visible when our magnified patch is not full;
-        // i.e. at edges where reticle will display a half patch
-        drawCircle(
-            color = config.containerColor,
-            radius = dimensions.reticleInnerCircleSizePx / 2f,
-            center = reticleInnerCircleCenter,
-        )
-        // (2b) Draw square patch
-        drawImage(
-            image = screenshotBitmap,
-            srcOffset = magnifiedPatchTopLeft,
-            srcSize = magnifiedPatchSize,
-            dstOffset = reticleInnerCircleTopLeft.round(),
-            dstSize = reticleInnerCircleSize,
-            filterQuality = FilterQuality.None // remove blur
-        )
-    }
-
-    // 3) Inner circle outline
+    // Draggable handle
     drawCircle(
-        color = config.googleGrey400,
-        radius = dimensions.reticleInnerCircleSizePx / 2f -
-                dimensions.reticleInnerOutlineStrokeWidthPx / 2f,
-        center = reticleInnerCircleCenter,
-        style = Stroke(dimensions.reticleInnerOutlineStrokeWidthPx)
+        color = drawProps.config.reticleBackgroundColor,
+        radius = dimensions.reticleHandleSizePx / 2,
+        center = center,
+        style = Stroke(width = dimensions.reticleHandleStrokeWidth)
     )
 
-    // 4) Center pixel highlight
-    drawRect( // White outline
-        color = Color.White,
-        topLeft = centerPixelTopLeft,
-        size = Size(magnifiedPixelSize, magnifiedPixelSize),
-        style = Stroke(width = 2.0f)
-    )
-    drawRect( // Thin black outline on top for contrast
-        color = Color.Black,
-        topLeft = centerPixelTopLeft,
-        size = Size(magnifiedPixelSize, magnifiedPixelSize),
-        style = Stroke(width = 1.0f)
-    )
-
-    // 6) Outermost reticle outline
-    rotate(
-        degrees = rotationDegrees,
-        pivot = reticleInnerCircleCenter
-    ) {
-        drawImage(
-            image = bitmaps.reticleOutlineBitmap,
-            dstOffset = reticleBackgroundTopLeft.round(),
-            dstSize = reticleBackgroundSize
-        )
-    }
-
-    // 7) Draggable handle
-    drawImage(
-        image = bitmaps.handleBitmap,
-        dstOffset = handleTopLeft,
-        dstSize = handleSize
-    )
-
-    // 8) Navigation arrows
+    // Navigation arrows
     if (!uiState.isDragging) {
         val arcRadius =
             ((dimensions.reticleInnerCircleSizePx + dimensions.reticleRingWidthPx) / 2).roundToInt()
@@ -548,6 +451,170 @@ private fun DrawScope.drawTouchscreenReticle(
             ).round()
         )
     }
+}
+
+/**
+ * Draws the reticle's background, which is a `RoundRect` (a rectangle with different corner
+ * radiuses) that creates a teardrop-like shape. To use it as a pointer, we need to rotate it.
+ *
+ * The total rotation is a sum of three parts:
+ * 1. A 45-degree rotation to turn the square-based shape into a diamond, orienting the
+ *    pointy corner correctly relative to the handle.
+ * 2. A 90-degree offset to align the drawing canvas's coordinate system (where 0 degrees
+ *    is 'up') with the mathematical angles used to calculate the reticle's direction
+ *    (where 0 degrees is 'right').
+ * 3. The dynamic `reticleAngle` which points the shape in the final direction.
+ */
+private fun DrawScope.drawReticleBackground(
+    reticleInnerCircleCenter: Offset,
+    reticleAngle: Float,
+    drawProps: ReticleProps
+) {
+    val dimensions = drawProps.dimensions
+    val rotationDegrees = reticleAngle + 135f // 135f = 45f + 90f
+
+    rotate(
+        degrees = rotationDegrees,
+        pivot = reticleInnerCircleCenter
+    ) {
+        val shapeBounds = Rect(
+            center = reticleInnerCircleCenter,
+            radius = dimensions.reticleBackgroundWidthPx / 2f
+        )
+
+        val path = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    rect = shapeBounds,
+                    topLeft = CornerRadius(dimensions.reticleBackgroundLargeCornerRadius),
+                    topRight = CornerRadius(dimensions.reticleBackgroundLargeCornerRadius),
+                    bottomRight = CornerRadius(dimensions.reticleBackgroundSmallCornerRadius),
+                    bottomLeft = CornerRadius(dimensions.reticleBackgroundLargeCornerRadius)
+                )
+            )
+        }
+
+        drawPath(
+            path = path,
+            color = drawProps.config.reticleBackgroundColor,
+        )
+    }
+}
+
+private fun DrawScope.drawMagnifiedContent(
+    screenshotBitmap: ImageBitmap,
+    bitmapPointerPositionPx: Offset,
+    reticleInnerCircleCenter: Offset,
+    drawProps: ReticleProps
+) {
+    val dimensions = drawProps.dimensions
+    val config = drawProps.config
+    val magnifiedPatchNumPx = config.magnifiedPatchNumPx
+    val magnifiedPixelSize = dimensions.reticleInnerCircleSizePx / magnifiedPatchNumPx
+
+    val reticleInnerCircleTopLeft = Offset(
+        reticleInnerCircleCenter.x - dimensions.reticleInnerCircleSizePx / 2,
+        reticleInnerCircleCenter.y - dimensions.reticleInnerCircleSizePx / 2
+    )
+    val reticleInnerCircleSize = Size(
+        dimensions.reticleInnerCircleSizePx,
+        dimensions.reticleInnerCircleSizePx
+    ).roundToIntSize()
+
+    val innerCirclePath = Path().apply {
+        addOval(
+            Rect(
+                center = reticleInnerCircleCenter,
+                radius = dimensions.reticleInnerCircleSizePx / 2
+            ),
+        )
+    }
+    clipPath(innerCirclePath) {
+        val patchRadiusPx = magnifiedPatchNumPx / 2.0f
+
+        val magnifiedPatchTopLeft = Offset(
+            bitmapPointerPositionPx.x - patchRadiusPx,
+            bitmapPointerPositionPx.y - patchRadiusPx
+        ).round()
+        val magnifiedPatchSize = IntSize(magnifiedPatchNumPx, magnifiedPatchNumPx)
+        // 1) Apply a base background color that is visible when our magnified patch is not full;
+        // i.e. at edges where reticle will display a half patch
+        drawCircle(
+            color = config.containerColor,
+            radius = dimensions.reticleInnerCircleSizePx / 2f,
+            center = reticleInnerCircleCenter,
+        )
+        // 2) Draw square patch
+        drawImage(
+            image = screenshotBitmap,
+            srcOffset = magnifiedPatchTopLeft,
+            srcSize = magnifiedPatchSize,
+            dstOffset = reticleInnerCircleTopLeft.round(),
+            dstSize = reticleInnerCircleSize,
+            filterQuality = FilterQuality.None // remove blur
+        )
+        // 3) Inner circle outline
+        drawPath(
+            path = innerCirclePath,
+            color = config.reticleOutlineColor,
+            style = Stroke(width = dimensions.reticleInnerCircleOutlineWidth)
+        )
+
+        drawPixelGridAndCenterHighlight(
+            magnifiedPixelSize,
+            reticleInnerCircleTopLeft,
+            reticleInnerCircleCenter,
+            drawProps
+        )
+    }
+}
+
+private fun DrawScope.drawPixelGridAndCenterHighlight(
+    magnifiedPixelSize: Float,
+    reticleInnerCircleTopLeft: Offset,
+    reticleInnerCircleCenter: Offset,
+    drawProps: ReticleProps
+) {
+    val dimensions = drawProps.dimensions
+    val config = drawProps.config
+
+    // Pixel borders
+    for (i in 1 until config.magnifiedPatchNumPx) {
+        val lineOffset = i * magnifiedPixelSize
+        // Vertical lines
+        drawLine(
+            color = config.reticleOutlineColor,
+            start = Offset(reticleInnerCircleTopLeft.x + lineOffset, reticleInnerCircleTopLeft.y),
+            end = Offset(
+                reticleInnerCircleTopLeft.x + lineOffset,
+                reticleInnerCircleTopLeft.y + (dimensions.reticleInnerCircleSizePx)
+            ),
+            strokeWidth = dimensions.reticlePixelBorderWidth
+        )
+        // Horizontal lines
+        drawLine(
+            color = config.reticleOutlineColor,
+            start = Offset(reticleInnerCircleTopLeft.x, reticleInnerCircleTopLeft.y + lineOffset),
+            end = Offset(
+                reticleInnerCircleTopLeft.x + (dimensions.reticleInnerCircleSizePx),
+                reticleInnerCircleTopLeft.y + lineOffset
+            ),
+            strokeWidth = dimensions.reticlePixelBorderWidth
+        )
+    }
+
+    // Center pixel highlight
+    val centerPixelTopLeft = Offset(
+        reticleInnerCircleCenter.x - magnifiedPixelSize / 2f,
+        reticleInnerCircleCenter.y - magnifiedPixelSize / 2f
+    )
+    drawRoundRect(
+        color = config.reticleOutlineColor,
+        topLeft = centerPixelTopLeft,
+        size = Size(magnifiedPixelSize, magnifiedPixelSize),
+        cornerRadius = CornerRadius(dimensions.reticleCenterPixelHighlightCornerRadius),
+        style = Stroke(width = dimensions.reticleCenterPixelHighlightStrokeWidth)
+    )
 }
 
 /**
@@ -637,13 +704,9 @@ fun getReticleInnerCircleCenter(
     angle: Float
 ): Offset {
     // The fixed distance from the center of the handle to the center of the inner circle.
-    val originalReticleBackgroundTopY = (handleCenter.y - dimensions.handleHeightPx / 2) -
-            dimensions.handleMarginTopPx - dimensions.reticleBackgroundHeightPx
-    val originalReticleInnerCircleTopY =
-        originalReticleBackgroundTopY + dimensions.reticleRingWidthPx
-    val originalReticleInnerCircleCenterY = originalReticleInnerCircleTopY +
-            dimensions.reticleInnerCircleSizePx / 2
-    val distanceToCircle = handleCenter.y - originalReticleInnerCircleCenterY
+    val halfDiagonal = dimensions.reticleBackgroundWidthPx * sqrt(2f) / 2f
+    val distanceToCircle =
+        halfDiagonal + dimensions.handleMarginTopPx + dimensions.reticleHandleSizePx / 2
 
     // Calculate the position of the inner circle's center.
     val angleInRadians = Math.toRadians(angle.toDouble())

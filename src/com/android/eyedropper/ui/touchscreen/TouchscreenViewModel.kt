@@ -50,7 +50,7 @@ class TouchscreenViewModel @Inject constructor(
     private var _uiState = MutableStateFlow(TouchscreenReticleState())
     val uiState = _uiState.asStateFlow()
 
-    private var _reticleDimensions: ReticleDimensions? = null
+    private var reticleDimensions: ReticleDimensions? = null
 
     /**
      * Set initial reticle ring color.
@@ -97,8 +97,8 @@ class TouchscreenViewModel @Inject constructor(
     }
 
     fun setReticleDimensions(dimensions: ReticleDimensions) {
-        if (_reticleDimensions == null) {
-            _reticleDimensions = dimensions
+        if (reticleDimensions == null) {
+            reticleDimensions = dimensions
             // Update reticle direction immediately after dimensions are set, if pointer position
             // exists
             if (bitmapPointerPosition.value != Offset.Unspecified) {
@@ -108,7 +108,7 @@ class TouchscreenViewModel @Inject constructor(
     }
 
     fun updateReticleDirection(handlePosition: Offset) {
-        val dimensions = _reticleDimensions ?: return
+        val dimensions = reticleDimensions ?: return
         val bitmap = androidBitmap ?: return
 
         val referenceBounds = Rect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
