@@ -49,7 +49,6 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
 import com.android.eyedropper.ui.desktop.DesktopSelectColorOverlay
-import com.android.eyedropper.ui.desktop.DesktopViewModel
 import com.android.eyedropper.ui.touchscreen.ScreenshotWithReticle
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.util.InputHelper
@@ -62,15 +61,10 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "EyeDropperController"
 
-enum class Mode {
-    DESKTOP, TOUCHSCREEN
-}
-
 // Bundle UI resources needed per display
 data class DisplayComponents(
     val windowManager: WindowManager,
     val selectColorView: ComposeView,
-    val desktopViewModel: DesktopViewModel,
     val touchscreenViewModel: TouchscreenViewModel
 )
 
@@ -103,7 +97,6 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
     @VisibleForTesting
     val displayIdToDisplayComponentsMap: MutableMap<Int, DisplayComponents> = mutableMapOf()
-    private lateinit var mode: Mode
 
     /**
      * ViewModelStoreOwner/SavedStateRegistryOwner implementations required for LifecycleService.
@@ -119,17 +112,9 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         get() = savedStateRegistryController.savedStateRegistry
 
     /**
-     * Custom ViewModelFactory to construct [DesktopViewModel] with SavedStateHandle.
+     * Custom ViewModelFactory to construct [TouchscreenViewModel] with SavedStateHandle.
      * Necessary because there is no built-in method to pull a ViewModel into a Service.
      */
-    private inner class DesktopViewModelFactory : ViewModelProvider.Factory {
-        override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T {
-            val savedStateHandle = extras.createSavedStateHandle()
-            @Suppress("UNCHECKED_CAST")
-            return DesktopViewModel(savedStateHandle) as T
-        }
-    }
-
     private inner class TouchscreenViewModelFactory : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: KClass<T>, extras: CreationExtras): T {
             val savedStateHandle = extras.createSavedStateHandle()
@@ -155,12 +140,6 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         Log.d(TAG, "onCreate called")
         super.onCreate()
         enableSavedStateHandles()
-
-        mode = if (inputHelper.isDesktopMode()) {
-            Mode.DESKTOP
-        } else {
-            Mode.TOUCHSCREEN
-        }
 
         savedStateRegistryController.run {
             performAttach() // Connect registry to the lifecycle
@@ -196,6 +175,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         if (hasOverlayShown) return
         hasOverlayShown = true
 
+        val isDesktopMode = inputHelper.isDesktopMode()
+
         displayIds = displayIdToDeferredScreenshotMap.keys
         if (displayIds.isEmpty()) throw RuntimeException("Desktop mode finds no displays present")
 
@@ -208,34 +189,29 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             onAbort()
         }
 
-        if (mode == Mode.DESKTOP) {
-            // While polling for the cursor here does make it possible for the user to have switched
-            // displays between EyeDropper launch and UI display, it does ensure consistency
-            // (guarantees that only one cursor rendered), which is not true if we poll any later, or
-            // if each display tries to poll individually.
-            val (displayWithCursorId, cursorPosition) = inputHelper.getCursorPosition(displayIds)
-                ?: throw RuntimeException("Desktop mode finds no cursors present.")
+        // While polling for the cursor here does make it possible for the user to have switched
+        // displays between EyeDropper launch and UI display, it does ensure consistency
+        // (guarantees that only one cursor rendered), which is not true if we poll any later, or
+        // if each display tries to poll individually.
+        val cursorInfo = inputHelper.getCursorPosition(displayIds)
+        if (isDesktopMode && cursorInfo == null) {
+            throw RuntimeException("Desktop mode finds no cursors present.")
+        }
 
-            displayIds.forEach { displayId ->
-                val cursorPositionOrNull =
-                    cursorPosition.takeIf { displayId == displayWithCursorId }
-                setupDisplayComponents(displayId)
-                setupViewResources(
-                    displayId,
-                    wrappedOnSelectColor,
-                    wrappedOnAbort,
-                    cursorPosition = cursorPositionOrNull
-                )
+        displayIds.forEach { displayId ->
+            setupDisplayComponents(displayId)
+
+            val cursorPosition = cursorInfo?.let { (displayWithCursorId, pos) ->
+                pos.takeIf { displayWithCursorId == displayId }
             }
-        } else {
-            displayIds.forEach { displayId ->
-                setupDisplayComponents(displayId)
-                setupViewResources(
-                    displayId,
-                    wrappedOnSelectColor,
-                    wrappedOnAbort
-                )
-            }
+
+            setupViewResources(
+                displayId,
+                wrappedOnSelectColor,
+                wrappedOnAbort,
+                cursorPosition = cursorPosition,
+                isDesktopMode
+            )
         }
 
         // Only one listener between all displays
@@ -275,12 +251,6 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             this[VIEW_MODEL_STORE_OWNER_KEY] = this@EyeDropperControllerService
             this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] = application
         }
-        val desktopViewModel = ViewModelProvider(
-            ViewModelStore(),
-            DesktopViewModelFactory(),
-            extras,
-        )[DesktopViewModel::class.java]
-
         val touchscreenViewModel = ViewModelProvider(
             ViewModelStore(),
             TouchscreenViewModelFactory(),
@@ -288,7 +258,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         )[TouchscreenViewModel::class.java]
 
         displayIdToDisplayComponentsMap[displayId] = DisplayComponents(
-            windowManager, selectColorView, desktopViewModel, touchscreenViewModel
+            windowManager, selectColorView, touchscreenViewModel
         )
     }
 
@@ -297,7 +267,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         displayId: Int,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
-        cursorPosition: Offset? = null
+        cursorPosition: Offset? = null,
+        isDesktopMode: Boolean
     ) {
         Log.d(TAG, "Initializing overlay view for display $displayId...")
 
@@ -307,41 +278,24 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
             val selectColorView = displayComponent.selectColorView
             val windowManager = displayComponent.windowManager
+            val viewModel = displayComponent.touchscreenViewModel
 
-            when (mode) {
-                Mode.DESKTOP -> {
-                    val viewModel = displayComponent.desktopViewModel
-                    viewModel.initialize(
-                        screenshotBitmap,
-                        cursorPosition,
-                        onColorSelected,
-                        onSelectionCanceled
-                    )
-                }
-
-                Mode.TOUCHSCREEN -> {
-                    val viewModel = displayComponent.touchscreenViewModel
-                    viewModel.initialize(
-                        screenshotBitmap,
-                        onColorSelected,
-                        onSelectionCanceled
-                    )
-                }
-            }
+            viewModel.initialize(
+                screenshotBitmap,
+                cursorPosition,
+                onColorSelected,
+                onSelectionCanceled
+            )
 
             try {
                 selectColorView.setContent {
-                    when (mode) {
-                        Mode.DESKTOP -> {
-                            DesktopSelectColorOverlay(displayComponent.desktopViewModel)
-                        }
-
-                        Mode.TOUCHSCREEN -> {
-                            MaterialTheme {
-                                ScreenshotWithReticle(
-                                    viewModel = displayComponent.touchscreenViewModel
-                                )
-                            }
+                    if (isDesktopMode) {
+                        DesktopSelectColorOverlay(displayComponent.touchscreenViewModel)
+                    } else {
+                        MaterialTheme {
+                            ScreenshotWithReticle(
+                                viewModel = displayComponent.touchscreenViewModel
+                            )
                         }
                     }
                 }

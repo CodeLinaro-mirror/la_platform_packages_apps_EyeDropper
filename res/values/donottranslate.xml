@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Constants -->
-    <string name="reticle_background_path" translatable="false">M198,99.5C198,166 119.5,207 98.984,207C78.468,207 2,166 2,99.5C2,45.49 45.376,2 99.5,2C153.624,2 198,45.49 198,99.5Z</string>
-</resources>

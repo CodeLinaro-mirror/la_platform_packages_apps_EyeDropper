@@ -74,7 +74,7 @@ class EyeDropperControllerServiceTest {
     @get:Rule(order = 2) val composeTestRule = createEmptyComposeRule()
 
     private val displayId = Display.DEFAULT_DISPLAY
-    private val cursorPosition = Offset(5f, 5f)
+    private val cursorPosition = Offset(4f, 4f)
 
     @BindValue val mockInputHelper = mock<InputHelper> {
         on { isDesktopMode() } doReturn true
@@ -160,7 +160,7 @@ class EyeDropperControllerServiceTest {
         }
         composeTestRule.waitForIdle()
 
-        val viewModel = service.displayIdToDisplayComponentsMap[displayId]!!.desktopViewModel
+        val viewModel = service.displayIdToDisplayComponentsMap[displayId]!!.touchscreenViewModel
         assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(cursorPosition)
     }
 
@@ -183,6 +183,7 @@ class EyeDropperControllerServiceTest {
     fun showUiOverlay_touchscreenMode_setsViewModelToCenter() {
         mockInputHelper.stub {
             on { isDesktopMode() } doReturn false
+            on { getCursorPosition(any()) } doReturn null
         }
         val onSelectColor: (Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
@@ -193,7 +194,9 @@ class EyeDropperControllerServiceTest {
         composeTestRule.waitForIdle()
 
         val viewModel = service.displayIdToDisplayComponentsMap[displayId]!!.touchscreenViewModel
-        assertThat(viewModel.bitmapPointerPosition.value).isNotEqualTo(cursorPosition)
+        // In touchscreen mode, the cursor position is ignored and defaults to center
+        // (5, 5 for 10x10 bitmap)
+        assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(Offset(5f, 5f))
     }
 
     @Test
