@@ -10,7 +10,7 @@
  * Unless required by applicable law or agreed to in writing, software
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
+ * See the License for the a specific language governing permissions and
  * limitations under the License.
  */
 
@@ -25,11 +25,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
+import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.google.common.truth.Truth.assertThat
 import kotlin.math.roundToInt
@@ -87,6 +91,23 @@ class ScreenshotWithReticleTest {
         }
 
         @Test
+        fun screenshotWithReticle_arrowButtonsOverlay_displayed() {
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.onNodeWithTag("arrowButtonsOverlay").assertExists()
+        }
+
+        @Test
+        fun screenshotWithReticle_whenDragging_arrowButtonsOverlayNotDisplayed() {
+            uiStateStateFlow.value = TouchscreenReticleState(isDragging = true)
+            composeTestRule.setContent {
+                ScreenshotWithReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.onNodeWithTag("arrowButtonsOverlay").assertDoesNotExist()
+        }
+
+        @Test
         fun testCalculateControlsOffset_positionedBelow() {
             val dimensions = TestData.reticleDimensions
             val reticleInnerCircleCenter = Offset(500f, 500f)
@@ -123,6 +144,93 @@ class ScreenshotWithReticleTest {
                     controlsSize.height -
                     dimensions.controlPanelVerticalOffsetPx
             assertThat(offsetAbove.y).isAtMost(expectedYAbove.roundToInt())
+        }
+    }
+
+    @RunWith(Parameterized::class)
+    class ArrowButtonPressTest(private val testParams: TestParams) {
+        data class TestParams(
+            val direction: String,
+            val initialPosition: Offset,
+            val expectedTapOffset: Offset,
+            val expectedLongPressOffset: Offset
+        )
+
+        @get:Rule
+        val composeTestRule = createComposeRule()
+
+        private val imageBitmapStateFlow = MutableStateFlow<ImageBitmap?>(
+            Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888).asImageBitmap()
+        )
+        private val pointerPositionStateFlow = MutableStateFlow(Offset(500f, 500f))
+        private val uiStateStateFlow = MutableStateFlow(TouchscreenReticleState())
+        private val mockViewModel = mock<TouchscreenViewModel> {
+            on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
+            on { uiState } doReturn uiStateStateFlow.asStateFlow()
+            on { bitmapPointerPosition } doReturn pointerPositionStateFlow.asStateFlow()
+            on { sendColorResult } doReturn mock<() -> Unit>()
+            on { sendAbortResult } doReturn mock<() -> Unit>()
+        }
+
+        @Test
+        fun arrowButton_tapped_callsUpdateBitmapPointerPosition() {
+            pointerPositionStateFlow.value = testParams.initialPosition
+            composeTestRule.setContent { ScreenshotWithReticle(viewModel = mockViewModel) }
+            composeTestRule.onNodeWithContentDescription(testParams.direction).performClick()
+            verify(mockViewModel).updateBitmapPointerPosition(testParams.expectedTapOffset)
+        }
+
+        @Test
+        fun arrowButton_longPressed_callsUpdateBitmapPointerPosition() {
+            pointerPositionStateFlow.value = testParams.initialPosition
+            composeTestRule.setContent { ScreenshotWithReticle(viewModel = mockViewModel) }
+            composeTestRule.onNodeWithContentDescription(testParams.direction)
+                .performTouchInput { longClick() }
+            verify(mockViewModel).updateBitmapPointerPosition(testParams.expectedLongPressOffset)
+        }
+
+        companion object {
+            @JvmStatic
+            @Parameterized.Parameters(name = "{0}")
+            fun data(): List<TestParams> {
+                val center = Offset(500f, 500f)
+                val topEdge = Offset(500f, 0f)
+                val bottomEdge = Offset(500f, 999f)
+                val leftEdge = Offset(0f, 500f)
+                val rightEdge = Offset(999f, 500f)
+                return listOf(
+                    // Regular presses from center
+                    TestParams(
+                        "Up",
+                        center,
+                        center.copy(y = center.y - 1),
+                        center.copy(y = center.y - LONG_PRESS_MOVE_PX)
+                    ),
+                    TestParams(
+                        "Down",
+                        center,
+                        center.copy(y = center.y + 1),
+                        center.copy(y = center.y + LONG_PRESS_MOVE_PX)
+                    ),
+                    TestParams(
+                        "Left",
+                        center,
+                        center.copy(x = center.x - 1),
+                        center.copy(x = center.x - LONG_PRESS_MOVE_PX)
+                    ),
+                    TestParams(
+                        "Right",
+                        center,
+                        center.copy(x = center.x + 1),
+                        center.copy(x = center.x + LONG_PRESS_MOVE_PX)
+                    ),
+                    // Boundary conditions
+                    TestParams("Up", topEdge, topEdge, topEdge),
+                    TestParams("Down", bottomEdge, bottomEdge, bottomEdge),
+                    TestParams("Left", leftEdge, leftEdge, leftEdge),
+                    TestParams("Right", rightEdge, rightEdge, rightEdge)
+                )
+            }
         }
     }
 
@@ -203,14 +311,14 @@ class ScreenshotWithReticleTest {
             @Parameterized.Parameters(name = "{0}")
             fun data(): List<TestParams> {
                 return listOf(
-                    TestParams(0f, Offset(735f, 500f)),
-                    TestParams(45f, Offset(666.17f, 666.17f)),
-                    TestParams(90f, Offset(500f, 735f)),
-                    TestParams(135f, Offset(333.83f, 666.17f)),
-                    TestParams(-180f, Offset(265f, 500f)),
-                    TestParams(-135f, Offset(333.83f, 333.83f)),
-                    TestParams(-90f, Offset(500f, 265f)),
-                    TestParams(-45f, Offset(666.17f, 333.83f))
+                    TestParams(0f, Offset(711.42f, 500f)),
+                    TestParams(45f, Offset(649.5f, 649.5f)),
+                    TestParams(90f, Offset(500f, 711.42f)),
+                    TestParams(135f, Offset(350.5f, 649.5f)),
+                    TestParams(-180f, Offset(288.58f, 500f)),
+                    TestParams(-135f, Offset(350.5f, 350.5f)),
+                    TestParams(-90f, Offset(500f, 288.58f)),
+                    TestParams(-45f, Offset(649.5f, 350.5f))
                 )
             }
         }

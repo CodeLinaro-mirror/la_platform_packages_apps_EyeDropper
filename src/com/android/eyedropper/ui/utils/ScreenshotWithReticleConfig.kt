@@ -17,19 +17,18 @@
 package com.android.eyedropper.ui.utils
 
 import androidx.annotation.VisibleForTesting
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.android.eyedropper.R
-import com.android.eyedropper.ui.utils.ComposableDrawableLoader.drawableToBitmap
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -74,28 +73,20 @@ enum class ReticleDirectionButton {
     UP, DOWN, LEFT, RIGHT
 }
 
-data class ReticleBitmaps(
-    val reticleBackgroundBitmap: ImageBitmap,
-    val reticleOutlineBitmap: ImageBitmap,
-    val handleBitmap: ImageBitmap,
-    val arrowUpBitmap: ImageBitmap,
-    val arrowDownBitmap: ImageBitmap,
-    val arrowLeftBitmap: ImageBitmap,
-    val arrowRightBitmap: ImageBitmap,
-)
-
 data class ReticleDimensions(
     val reticleBackgroundWidthPx: Float,
-    val reticleBackgroundHeightPx: Float,
+    val reticleBackgroundLargeCornerRadius: Float,
+    val reticleBackgroundSmallCornerRadius: Float,
     val reticleInnerCircleSizePx: Float,
+    val reticleInnerCircleOutlineWidth: Float,
+    val reticlePixelBorderWidth: Float,
+    val reticleCenterPixelHighlightCornerRadius: Float,
+    val reticleCenterPixelHighlightStrokeWidth: Float,
+    val reticleHandleStrokeWidth: Float,
     val reticleRingWidthPx: Float,
     val handleMarginTopPx: Float,
-    val handleMarginBottomPx: Float,
-    val handleWidthPx: Float,
-    val handleHeightPx: Float,
-    val reticleInnerOutlineStrokeWidthPx: Float,
-    val reticleToScreenBorderMinPadding: Float,
     val controlPanelVerticalOffsetPx: Float,
+    val reticleHandleSizePx: Float,
 )
 
 data class ReticleConfig(
@@ -103,11 +94,12 @@ data class ReticleConfig(
     val keyMoveAmountPx: Int,
     val googleGrey400: Color,
     val containerColor: Color,
+    val reticleOutlineColor: Color,
+    val reticleBackgroundColor: Color,
 )
 
 // Data class to hold pre-loaded resources and pixel dimensions
 data class ReticleProps(
-    val bitmaps: ReticleBitmaps,
     val dimensions: ReticleDimensions,
     val config: ReticleConfig,
 )
@@ -115,81 +107,76 @@ data class ReticleProps(
 // Composable to load and remember ReticleDrawData
 @Composable
 fun getReticleDrawProps(density: Density): ReticleProps {
-    // Load bitmaps
-    val reticleBackgroundBitmap = drawableToBitmap(R.drawable.magnify_background)
-    val reticleOutlineBitmap = drawableToBitmap(R.drawable.magnify_background_outline)
-    val handleBitmap = drawableToBitmap(R.drawable.reticle_handle)
-    val arrowUpBitmap = drawableToBitmap(R.drawable.reticle_up_arrow)
-    val arrowDownBitmap = drawableToBitmap(R.drawable.reticle_down_arrow)
-    val arrowLeftBitmap = drawableToBitmap(R.drawable.reticle_left_arrow)
-    val arrowRightBitmap = drawableToBitmap(R.drawable.reticle_right_arrow)
-
     val reticleBackgroundWidthPx = dimensionResource(
         R.dimen.reticle_magnify_view_background_width
     ).toPx(density)
-    val reticleBackgroundHeightPx = dimensionResource(
-        R.dimen.reticle_magnify_view_background_height
+    val reticleBackgroundLargeCornerRadius = dimensionResource(
+        R.dimen.reticle_background_large_corner_radius
+    ).toPx(density)
+    val reticleBackgroundSmallCornerRadius = dimensionResource(
+        R.dimen.reticle_background_small_corner_radius
     ).toPx(density)
 
     val reticleInnerCircleSizePx = dimensionResource(
         R.dimen.reticle_magnify_view_inner_circle_size
+    ).toPx(density)
+    val reticleInnerCircleOutlineWidth = dimensionResource(
+        R.dimen.reticle_inner_circle_outline_width
+    ).toPx(density)
+    val reticlePixelBorderWidth = dimensionResource(
+        R.dimen.reticle_pixel_border_width
+    ).toPx(density)
+    val reticleCenterPixelHighlightCornerRadius = dimensionResource(
+        R.dimen.reticle_center_pixel_highlight_corner_radius
+    ).toPx(density)
+    val reticleCenterPixelHighlightStrokeWidth = dimensionResource(
+        R.dimen.reticle_center_pixel_highlight_stroke_width
+    ).toPx(density)
+    val reticleHandleStrokeWidth = dimensionResource(
+        R.dimen.reticle_handle_stroke_width
     ).toPx(density)
     val reticleRingWidthPx = dimensionResource(
         R.dimen.reticle_magnify_view_outer_ring_width
     ).toPx(density)
 
     val handleMarginTopPx = dimensionResource(R.dimen.reticle_handle_view_margin_top).toPx(density)
-    val handleMarginBottomPx = dimensionResource(
-        R.dimen.reticle_handle_view_margin_bottom
-    ).toPx(density)
-
-    val handleWidthPx = handleBitmap.width.toFloat()
-    val handleHeightPx = handleBitmap.height.toFloat()
 
     val googleGrey400 = colorResource(R.color.google_grey400)
     val containerColor = colorResource(R.color.screenshot_image_view_container_bg_color)
-    val reticleInnerOutlineStrokeWidthPx = dimensionResource(
-        R.dimen.reticle_handle_view_inner_outline_stroke_width
-    ).toPx(density)
 
     val magnifiedPatchNumPx = integerResource(R.integer.touchscreen_magnified_patch_num_px)
-    val reticleToScreenBorderMinPadding = dimensionResource(
-        R.dimen.reticle_to_screen_border_min_padding
-    ).toPx(density)
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px)
     val controlPanelVerticalOffsetPx = dimensionResource(
         R.dimen.control_panel_vertical_offset
     ).toPx(density)
+    val reticleOutlineColor = MaterialTheme.colorScheme.onSurface
+    val reticleBackgroundColor = MaterialTheme.colorScheme.surface
+    val handleSizePx = dimensionResource(R.dimen.reticle_handle_size).toPx(density)
 
     return remember(density) {
         ReticleProps(
-            bitmaps = ReticleBitmaps(
-                reticleBackgroundBitmap = reticleBackgroundBitmap,
-                reticleOutlineBitmap = reticleOutlineBitmap,
-                handleBitmap = handleBitmap,
-                arrowUpBitmap = arrowUpBitmap,
-                arrowDownBitmap = arrowDownBitmap,
-                arrowLeftBitmap = arrowLeftBitmap,
-                arrowRightBitmap = arrowRightBitmap,
-            ),
             dimensions = ReticleDimensions(
                 reticleBackgroundWidthPx = reticleBackgroundWidthPx,
-                reticleBackgroundHeightPx = reticleBackgroundHeightPx,
+                reticleBackgroundLargeCornerRadius = reticleBackgroundLargeCornerRadius,
+                reticleBackgroundSmallCornerRadius = reticleBackgroundSmallCornerRadius,
                 reticleInnerCircleSizePx = reticleInnerCircleSizePx,
-                reticleInnerOutlineStrokeWidthPx = reticleInnerOutlineStrokeWidthPx,
+                reticleInnerCircleOutlineWidth = reticleInnerCircleOutlineWidth,
+                reticlePixelBorderWidth = reticlePixelBorderWidth,
+                reticleCenterPixelHighlightCornerRadius = reticleCenterPixelHighlightCornerRadius,
+                reticleCenterPixelHighlightStrokeWidth = reticleCenterPixelHighlightStrokeWidth,
+                reticleHandleStrokeWidth = reticleHandleStrokeWidth,
                 reticleRingWidthPx = reticleRingWidthPx,
                 handleMarginTopPx = handleMarginTopPx,
-                handleMarginBottomPx = handleMarginBottomPx,
-                handleWidthPx = handleWidthPx,
-                handleHeightPx = handleHeightPx,
-                reticleToScreenBorderMinPadding = reticleToScreenBorderMinPadding,
                 controlPanelVerticalOffsetPx = controlPanelVerticalOffsetPx,
+                reticleHandleSizePx = handleSizePx,
             ),
             config = ReticleConfig(
                 magnifiedPatchNumPx = magnifiedPatchNumPx,
                 keyMoveAmountPx = keyMoveAmountPx,
                 googleGrey400 = googleGrey400,
                 containerColor = containerColor,
+                reticleOutlineColor = reticleOutlineColor,
+                reticleBackgroundColor = reticleBackgroundColor,
             )
         )
     }
@@ -205,16 +192,16 @@ fun getReticleTotalBounds(
     reticleDirection: ReticleDirection
 ): Rect {
     val handleBounds = Rect(
-        left = displayedPointerPosition.x - dimensions.handleWidthPx / 2,
-        top = displayedPointerPosition.y - dimensions.handleHeightPx / 2,
-        right = displayedPointerPosition.x + dimensions.handleWidthPx / 2,
-        bottom = displayedPointerPosition.y + dimensions.handleHeightPx / 2
+        left = displayedPointerPosition.x - dimensions.reticleHandleSizePx / 2,
+        top = displayedPointerPosition.y - dimensions.reticleHandleSizePx / 2,
+        right = displayedPointerPosition.x + dimensions.reticleHandleSizePx / 2,
+        bottom = displayedPointerPosition.y + dimensions.reticleHandleSizePx / 2
     )
 
     val angle = reticleDirection.toAngleInRadians()
 
-    val distanceFromHandle = dimensions.handleHeightPx / 2 + dimensions.handleMarginTopPx +
-            dimensions.reticleBackgroundHeightPx / 2
+    val distanceFromHandle = dimensions.reticleHandleSizePx / 2 + dimensions.handleMarginTopPx +
+            dimensions.reticleBackgroundWidthPx / 2
 
     val reticleCenterX =
         displayedPointerPosition.x +
@@ -225,9 +212,9 @@ fun getReticleTotalBounds(
 
     val reticleBounds = Rect(
         left = reticleCenterX - dimensions.reticleBackgroundWidthPx / 2,
-        top = reticleCenterY - dimensions.reticleBackgroundHeightPx / 2,
+        top = reticleCenterY - dimensions.reticleBackgroundWidthPx / 2,
         right = reticleCenterX + dimensions.reticleBackgroundWidthPx / 2,
-        bottom = reticleCenterY + dimensions.reticleBackgroundHeightPx / 2
+        bottom = reticleCenterY + dimensions.reticleBackgroundWidthPx / 2
     )
 
     return Rect(
@@ -236,31 +223,6 @@ fun getReticleTotalBounds(
         right = max(handleBounds.right, reticleBounds.right),
         bottom = max(handleBounds.bottom, reticleBounds.bottom)
     )
-}
-
-/**
- * Check if the tap at [this] is within the touch target region for the [direction] arrow.
- */
-fun Offset.isWithinArrow(
-    direction: ReticleDirectionButton,
-    bitmap: ImageBitmap,
-    innerCircleCenter: Offset,
-    placementRadius: Int,
-): Boolean {
-    val width = bitmap.width
-    val height = bitmap.height
-    val topLeft = innerCircleCenter.getArrowPositionAroundCenter(
-        direction,
-        width / 2,
-        placementRadius
-    )
-    val touchArea = Rect(
-        topLeft.x - ARROW_TOUCH_SLOP_PX,
-        topLeft.y - ARROW_TOUCH_SLOP_PX,
-        topLeft.x + width + ARROW_TOUCH_SLOP_PX,
-        topLeft.y + height + ARROW_TOUCH_SLOP_PX
-    )
-    return touchArea.contains(this)
 }
 
 /**

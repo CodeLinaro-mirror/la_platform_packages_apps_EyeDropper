@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.eyedropper.desktop
+package com.android.eyedropper
 
 import android.content.ComponentName
 import android.content.ServiceConnection
@@ -24,7 +24,7 @@ import android.util.Log
 import kotlinx.coroutines.Deferred
 
 /**
- * Encapsulates logic to manage connection to [DesktopControllerService] service.
+ * Encapsulates logic to manage connection to [EyeDropperControllerService] service.
  *
  * This connection is responsible for obtaining the service instance upon connection
  * and triggering the display of the UI overlay. The caller is responsible for
@@ -33,21 +33,21 @@ import kotlinx.coroutines.Deferred
  * @param onSelectColor Callback invoked when a color is selected in the overlay.
  * @param onAbort Callback invoked if the overlay is dismissed without selection.
  */
-class DesktopServiceConnection(
+class EyeDropperServiceConnection(
     private val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>>,
     private val onSelectColor: (Int) -> Unit,
     private val onAbort: () -> Unit,
 ) : ServiceConnection {
 
-    private lateinit var desktopController: DesktopControllerService
+    private lateinit var eyeDropperController: EyeDropperControllerService
 
     var isBound: Boolean = false
 
     override fun onServiceConnected(className: ComponentName, service: IBinder) {
-        Log.d("DesktopConnection", "onServiceConnected called")
-        desktopController = (service as DesktopControllerService.LocalBinder).getService()
-        desktopController.displayIdToDeferredScreenshotMap = deferredScreenshotsMap
-        desktopController.showUiOverlay(onSelectColor, onAbort)
+        Log.d("EyeDropperConnection", "onServiceConnected called")
+        eyeDropperController = (service as EyeDropperControllerService.LocalBinder).getService()
+        eyeDropperController.displayIdToDeferredScreenshotMap = deferredScreenshotsMap
+        eyeDropperController.showUiOverlay(onSelectColor, onAbort)
         isBound = true // Set in here instead of after call b/c async
     }
 
