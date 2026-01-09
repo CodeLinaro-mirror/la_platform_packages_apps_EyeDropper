@@ -20,6 +20,7 @@ import android.view.PointerIcon.TYPE_NULL
 import android.view.PointerIcon.getSystemIcon
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -599,35 +600,53 @@ private fun Controls(
                     fontWeight = FontWeight(700),
                 )
             )
-            if (showButtons) {
-                Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
-                FilledIconButton(
-                    onClick = onApply,
-                    modifier = Modifier
-                        .size(dimensionResource(R.dimen.controls_icon_button_size))
-                        .focusRing(MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.color_picker_apply_button_text)
+            AnimatedVisibility(
+                visible = showButtons,
+                modifier = Modifier.clip(
+                    RoundedCornerShape(
+                        topStart = dimensionResource(R.dimen.controls_corner_radius),
+                        bottomStart = dimensionResource(R.dimen.controls_corner_radius)
                     )
-                }
-                Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
-                FilledIconButton(
-                    onClick = onCancel,
-                    modifier = Modifier
-                        .size(dimensionResource(R.dimen.controls_icon_button_size))
-                        .focusRing(MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(
-                            R.string.color_picker_cancel_button_text
-                        )
-                    )
-                }
+                )
+            ) {
+                ControlButtons(onApply, onCancel)
             }
             Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
+        }
+    }
+}
+
+@Composable
+private fun ControlButtons(
+    onApply: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Row {
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
+        FilledIconButton(
+            onClick = onApply,
+            modifier = Modifier
+                .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .focusRing(MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = stringResource(R.string.color_picker_apply_button_text)
+            )
+        }
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
+        FilledIconButton(
+            onClick = onCancel,
+            modifier = Modifier
+                .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .focusRing(MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = stringResource(
+                    R.string.color_picker_cancel_button_text
+                )
+            )
         }
     }
 }
