@@ -25,6 +25,7 @@ object TestData {
         reticleRingWidthPx = 10f,
         reticleInnerCircleSizePx = 50f,
         controlPanelVerticalOffsetPx = 15f,
+        controlsHeightPx = 100f,
         reticleBackgroundWidthPx = 200f,
         reticleBackgroundLargeCornerRadius = 80f,
         reticleBackgroundSmallCornerRadius = 20f,
