@@ -29,6 +29,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -302,6 +303,22 @@ class TouchscreenReticleTest {
             // Advance time past animation duration (default is usually 500ms for AnimatedVisibility)
             composeTestRule.mainClock.advanceTimeBy(1000)
             composeTestRule.onNodeWithContentDescription("Apply").assertDoesNotExist()
+        }
+
+        @Test
+        fun touchscreenReticle_controls_applyIsOnTheRight() {
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            val applyBounds = composeTestRule.onNodeWithContentDescription("Apply")
+                .getUnclippedBoundsInRoot()
+            val cancelBounds = composeTestRule.onNodeWithContentDescription("Cancel")
+                .getUnclippedBoundsInRoot()
+
+            assertThat(applyBounds.left).isGreaterThan(cancelBounds.right)
         }
     }
 

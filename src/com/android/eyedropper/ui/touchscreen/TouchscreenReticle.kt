@@ -624,18 +624,6 @@ private fun ControlButtons(
     Row {
         Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
         FilledIconButton(
-            onClick = onApply,
-            modifier = Modifier
-                .size(dimensionResource(R.dimen.controls_icon_button_size))
-                .focusRing(MaterialTheme.colorScheme.primary)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = stringResource(R.string.color_picker_apply_button_text)
-            )
-        }
-        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
-        FilledIconButton(
             onClick = onCancel,
             modifier = Modifier
                 .size(dimensionResource(R.dimen.controls_icon_button_size))
@@ -646,6 +634,18 @@ private fun ControlButtons(
                 contentDescription = stringResource(
                     R.string.color_picker_cancel_button_text
                 )
+            )
+        }
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
+        FilledIconButton(
+            onClick = onApply,
+            modifier = Modifier
+                .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .focusRing(MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = stringResource(R.string.color_picker_apply_button_text)
             )
         }
     }
