@@ -36,7 +36,7 @@ enum class ReticleStyle {
 }
 
 /**
- * Wrapper for state values used in drawing the reticle defined in [ScreenshotWithReticle].
+ * Wrapper for state values used in drawing the reticle defined in [TouchscreenReticle].
  *
  * See [TouchscreenViewModel] for further explanation on how these values are used.
  */
@@ -47,7 +47,7 @@ data class TouchscreenReticleState(
     var hoveredColor: Int = Color.TRANSPARENT,
 
     /**
-     * Whether [ScreenshotWithReticle] is currently receiving drag input.
+     * Whether [TouchscreenReticle] is currently receiving drag input.
      */
     val isDragging: Boolean = false,
 
