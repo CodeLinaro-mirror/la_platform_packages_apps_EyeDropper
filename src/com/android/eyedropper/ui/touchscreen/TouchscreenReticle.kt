@@ -22,7 +22,8 @@ import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -521,6 +522,7 @@ fun AnimateReticleAngle(
     reticleDirection: ReticleDirection,
     animatedAngle: Animatable<Float, *>
 ) {
+    val duration = integerResource(R.integer.reticle_animation_duration_ms)
     LaunchedEffect(reticleDirection) {
         val targetAngle = reticleDirection.toAngle()
         val currentAngle = animatedAngle.value
@@ -530,7 +532,7 @@ fun AnimateReticleAngle(
 
         animatedAngle.animateTo(
             targetValue = adjustedTarget,
-            animationSpec = spring()
+            animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
         )
     }
 }
