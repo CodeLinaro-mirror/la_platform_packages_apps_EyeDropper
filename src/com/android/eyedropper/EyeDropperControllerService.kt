@@ -25,9 +25,13 @@ import android.os.IBinder
 import android.util.Log
 import android.view.WindowManager
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
 import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
@@ -291,7 +295,13 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
             try {
                 selectColorView.setContent {
-                    MaterialTheme {
+                    val context = LocalContext.current
+                    val colorScheme = if (isSystemInDarkTheme()) {
+                        dynamicDarkColorScheme(context)
+                    } else {
+                        dynamicLightColorScheme(context)
+                    }
+                    MaterialTheme(colorScheme = colorScheme) {
                         TouchscreenReticle(
                             viewModel = displayComponent.touchscreenViewModel
                         )

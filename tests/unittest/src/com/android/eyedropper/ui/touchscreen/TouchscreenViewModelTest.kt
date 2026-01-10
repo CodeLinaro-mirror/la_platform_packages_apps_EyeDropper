@@ -23,6 +23,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.util.InputMode
 import com.google.common.truth.Truth
 import org.junit.Before
@@ -378,6 +379,46 @@ class TouchscreenViewModelTest {
                 .isNotEqualTo(ReticleDirection.TOP)
             // Input mode update check
             Truth.assertThat(viewModel.uiState.value.reticleStyle).isEqualTo(ReticleStyle.Icon)
+        }
+
+        @Test
+        fun updateReticleDirection_considersControlsHeight() {
+            val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                null,
+                InputMode.TOUCHSCREEN,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.setReticleDimensions(TestData.reticleDimensions)
+
+            // Calculate the height of the reticle itself
+            val verticalBounds = getReticleTotalBounds(
+                Offset.Zero,
+                TestData.reticleDimensions,
+                ReticleDirection.TOP
+            )
+            val reticleHeight = verticalBounds.height
+
+            // Position just below the reticle height (would be safe if controls weren't considered)
+            // But with controls, this should trigger a rotation.
+            val testY = reticleHeight + 10f
+
+            // Ensure our test point is actually within the controls trigger zone
+            // Trigger = reticleHeight + controlsHeight + offset
+            // 10f should be < controlsHeight (which is 100f in TestData)
+            val controlsHeight = TestData.reticleDimensions.controlsHeightPx
+            Truth.assertThat(testY).isLessThan(reticleHeight + controlsHeight)
+
+            // Place it in the horizontal center to avoid left/right triggers
+            val testX = 500f
+
+            viewModel.updateReticleDirection(Offset(testX, testY))
+
+            // It should rotate away from TOP because of the controls
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.BOTTOM_LEFT)
         }
     }
 }

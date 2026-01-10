@@ -26,8 +26,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -156,6 +158,24 @@ class TouchscreenReticleTest {
         }
 
         @Test
+        fun touchscreenReticle_elements_areFocusable() {
+            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            // Verify Control buttons are focusable
+            composeTestRule.onNodeWithContentDescription("Apply").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Cancel").assertHasClickAction()
+
+            // Verify Arrow buttons are focusable
+            composeTestRule.onNodeWithContentDescription("Up").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Down").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Left").assertHasClickAction()
+            composeTestRule.onNodeWithContentDescription("Right").assertHasClickAction()
+        }
+
+        @Test
         fun touchscreenReticle_arrowButtonsOverlay_displayed() {
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
@@ -257,6 +277,48 @@ class TouchscreenReticleTest {
                     controlsSize.height -
                     dimensions.controlPanelVerticalOffsetPx
             assertThat(offsetAbove.y).isAtMost(expectedYAbove.roundToInt())
+        }
+
+        @Test
+        fun touchscreenReticle_controlsAnimation_isAnimated() {
+            composeTestRule.mainClock.autoAdvance = false
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            // Initially visible
+            composeTestRule.onNodeWithContentDescription("Apply").assertExists()
+
+            // Hide controls
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = false, hoveredColor = 0x00FF00)
+
+            // Advance time slightly (e.g. 50ms) - should still be visible (animating out)
+            composeTestRule.mainClock.advanceTimeBy(50)
+            composeTestRule.onNodeWithContentDescription("Apply").assertExists()
+
+            // Advance time past animation duration (default is usually 500ms for AnimatedVisibility)
+            composeTestRule.mainClock.advanceTimeBy(1000)
+            composeTestRule.onNodeWithContentDescription("Apply").assertDoesNotExist()
+        }
+
+        @Test
+        fun touchscreenReticle_controls_applyIsOnTheRight() {
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            val applyBounds = composeTestRule.onNodeWithContentDescription("Apply")
+                .getUnclippedBoundsInRoot()
+            val cancelBounds = composeTestRule.onNodeWithContentDescription("Cancel")
+                .getUnclippedBoundsInRoot()
+
+            assertThat(applyBounds.left).isGreaterThan(cancelBounds.right)
         }
     }
 

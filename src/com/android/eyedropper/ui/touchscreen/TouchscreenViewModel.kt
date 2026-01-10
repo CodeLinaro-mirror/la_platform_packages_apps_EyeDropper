@@ -126,10 +126,12 @@ class TouchscreenViewModel @Inject constructor(
         val verticalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.TOP)
 
         // Define trigger regions based on reticle dimensions. A region with the width/height of the
-        // reticle is created along the edges of the reference bounds.
+        // reticle and control panel (UI element with the color hex code and buttons) is created
+        // along the edges of the reference bounds.
         val leftTrigger = referenceBounds.left + horizontalBounds.width
         val rightTrigger = referenceBounds.right - horizontalBounds.width
-        val topTrigger = referenceBounds.top + verticalBounds.height
+        val topTrigger = referenceBounds.top + verticalBounds.height +
+                dimensions.controlsHeightPx + dimensions.controlPanelVerticalOffsetPx
 
         val isLeft = handlePosition.x < leftTrigger
         val isRight = handlePosition.x > rightTrigger
