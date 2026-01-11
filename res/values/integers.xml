@@ -16,12 +16,8 @@
   -->
 <resources>
 
-    <integer name="desktop_magnified_patch_num_px">9</integer>
     <integer name="touchscreen_magnified_patch_num_px">7</integer>
     <integer name="key_move_amount_px">1</integer>
-
-    <integer name="reticle_magnify_view_viewport_width">200</integer>
-    <integer name="reticle_magnify_view_viewport_height">209</integer>
 
     <integer name="apply_cancel_button_rounded_corner_percent">15</integer>
 
