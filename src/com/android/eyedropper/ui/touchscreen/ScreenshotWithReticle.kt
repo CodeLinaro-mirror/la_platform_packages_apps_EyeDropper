@@ -16,6 +16,8 @@
 
 package com.android.eyedropper.ui.touchscreen
 
+import android.view.PointerIcon.TYPE_NULL
+import android.view.PointerIcon.getSystemIcon
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.Animatable
@@ -23,7 +25,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -68,14 +74,28 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.integerResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -94,8 +114,9 @@ import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.ui.utils.ReticleProps
 import com.android.eyedropper.ui.utils.calculateShortestAngleDifference
 import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
+import com.android.eyedropper.ui.utils.getHandleCenterOffset
 import com.android.eyedropper.ui.utils.getReticleDrawProps
-import com.android.eyedropper.ui.utils.getReticleTotalBounds
+import com.android.eyedropper.util.InputMode
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -132,6 +153,7 @@ fun ScreenshotWithReticle(
     modifier: Modifier = Modifier,
     viewModel: TouchscreenViewModel,
 ) {
+    val context = LocalContext.current
     val density = LocalDensity.current
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -159,11 +181,21 @@ fun ScreenshotWithReticle(
         animatedAngle = animatedAngle
     )
 
+    val handleCenter =
+        bitmapPointerPosition +
+        uiState.reticleStyle.getHandleCenterOffset(drawProps.dimensions.reticleHandleIconSizePx)
+
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        handleCenter = bitmapPointerPosition,
+        handleCenter = handleCenter,
         dimensions = drawProps.dimensions,
         angle = animatedAngle.value
     )
+
+    val focusRequester: FocusRequester = remember { FocusRequester() }
+    val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px).toFloat()
+
+    val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
+    val iconPainter = painterResource(id = R.drawable.ic_eyedropper_icon)
 
     // The fullscreen container that receives input and draws the screenshot and reticle
     Box(modifier = modifier.fillMaxSize()) {
@@ -173,43 +205,160 @@ fun ScreenshotWithReticle(
                 .testTag(ScreenshotWithReticleTestTags.CANVAS)
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { displayedOffset ->
-                            val totalBounds = getReticleTotalBounds(
-                                bitmapPointerPosition,
-                                drawProps.dimensions,
-                                uiState.reticleDirection
-                            )
-                            viewModel.updateDragging(totalBounds.contains(displayedOffset))
+                        onDragStart = { _ ->
+                            viewModel.updateDragging(true)
                         },
                         onDragEnd = { viewModel.updateDragging(false) },
                         onDragCancel = { viewModel.updateDragging(false) },
                         onDrag = { change: PointerInputChange, displayedDrag: Offset ->
-                            if (uiState.isDragging) {
-                                change.consume()
+                            change.consume()
+
+                            if (change.type == PointerType.Mouse) {
+                                // Mouse/Touchpad: Absolute positioning.
+                                val newBitmapPosition = Offset(
+                                    change.position.x.coerceIn(
+                                        0f,
+                                        (bitmapSize.width - 1).toFloat()
+                                    ),
+                                    change.position.y.coerceIn(
+                                        0f,
+                                        (bitmapSize.height - 1).toFloat()
+                                    )
+                                )
+                                viewModel.updateBitmapPointerPosition(
+                                    newBitmapPosition,
+                                    InputMode.POINTER
+                                )
+                            } else {
+                                // Touchscreen: Relative positioning.
                                 val newBitmapPosition =
                                     bitmapPointerPosition.convertDragToBitmapPosition(
                                         displayedDrag,
                                         bitmapSize,
                                     )
-                                viewModel.updateBitmapPointerPosition(newBitmapPosition)
+                                viewModel.updateBitmapPointerPosition(
+                                    newBitmapPosition,
+                                    InputMode.TOUCHSCREEN
+                                )
                             }
                         }
                     )
                 }
+                .pointerHoverIcon(transparentCursor)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.first()
+                            val newPos = change.position
+                            when (event.type) {
+                                PointerEventType.Move -> {
+                                    if (!change.pressed) {
+                                        viewModel.updateBitmapPointerPosition(
+                                            newPos,
+                                            InputMode.POINTER
+                                        )
+                                    }
+                                }
+
+                                PointerEventType.Enter -> {
+                                    viewModel.updateHasCursor(true)
+                                }
+
+                                PointerEventType.Exit -> {
+                                    viewModel.updateHasCursor(false)
+                                }
+                            }
+                        }
+                    }
+                }
+                .pointerInput(uiState.inputMode) {
+                    // Choose this over .clickable() because clickable doesn't provide click
+                    // location, so this provides slightly higher precision than mousePosition
+                    detectTapGestures { offset ->
+                        if (uiState.inputMode != InputMode.TOUCHSCREEN) {
+                            // Bitmap#getPixel requires Int
+                            viewModel.sendColorResult?.invoke()
+                        }
+                    }
+                }
+                .onKeyEvent { keyEvent ->
+                    var handled = false // Scope must return bool on whether event consumed or not
+                    when (keyEvent.type) {
+                        // (a) Handle single click (KeyUp) on ESC -> Abort EyeDropper
+                        KeyEventType.KeyUp -> {
+                            when (keyEvent.key) {
+                                Key.Enter -> {
+                                    viewModel.sendColorResult?.invoke()
+                                    handled = true
+                                }
+
+                                Key.Escape -> {
+                                    viewModel.sendAbortResult?.invoke()
+                                    handled = true
+                                }
+                            }
+                        }
+                        // (b) Handle direction arrows for accessibility, ignore all else.
+                        // Move 1 px on tap, accelerate on hold
+                        KeyEventType.KeyDown -> {
+                            var moveAmountPx = keyMoveAmountPx
+                            val repeatCount = keyEvent.nativeKeyEvent.repeatCount
+                            if (repeatCount > 0) {
+                                val multiplier = (repeatCount * 0.5f).coerceIn(1f, 15f)
+                                moveAmountPx = (keyMoveAmountPx * multiplier)
+                            }
+                            var offset = Offset.Zero
+                            when (keyEvent.key) {
+                                Key.DirectionUp -> {
+                                    offset = Offset(0f, -moveAmountPx)
+                                    handled = true
+                                }
+
+                                Key.DirectionDown -> {
+                                    offset = Offset(0f, moveAmountPx)
+                                    handled = true
+                                }
+
+                                Key.DirectionLeft -> {
+                                    offset = Offset(-moveAmountPx, 0f)
+                                    handled = true
+                                }
+
+                                Key.DirectionRight -> {
+                                    offset = Offset(moveAmountPx, 0f)
+                                    handled = true
+                                }
+                            }
+                            viewModel.updateBitmapPointerPosition(
+                                bitmapPointerPosition + offset,
+                                InputMode.KEYBOARD
+                            )
+                        }
+                    }
+                    handled
+                }
+                // We can only consume hardware events when it's focused
+                .focusRequester(focusRequester)
+                .focusable()
         ) {
             drawScreenshot(
                 screenshotBitmap = imageBitmap,
             )
-            drawTouchscreenReticle(
-                screenshotBitmap = imageBitmap,
-                center = bitmapPointerPosition,
-                drawProps = drawProps,
-                bitmapPointerPositionPx = bitmapPointerPosition,
-                reticleAngle = animatedAngle.value,
-            )
+            if (uiState.showReticle) {
+                drawTouchscreenReticle(
+                    screenshotBitmap = imageBitmap,
+                    handleCenter = handleCenter,
+                    drawProps = drawProps,
+                    bitmapPointerPositionPx = bitmapPointerPosition,
+                    reticleAngle = animatedAngle.value,
+                    reticleStyle = uiState.reticleStyle,
+                    iconPainter = iconPainter
+                )
+            }
         }
 
-        if (!uiState.isDragging) {
+        if (uiState.showReticle) {
             val arcRadius =
                 ((drawProps.dimensions.reticleInnerCircleSizePx +
                         drawProps.dimensions.reticleRingWidthPx) / 2).roundToInt()
@@ -222,7 +371,7 @@ fun ScreenshotWithReticle(
                         bitmapSize,
                         keyMoveAmountPx * multiplier
                     )
-                viewModel.updateBitmapPointerPosition(newPosition)
+                viewModel.updateBitmapPointerPosition(newPosition, InputMode.TOUCHSCREEN)
             }
 
             ArrowButtonsOverlay(
@@ -231,24 +380,28 @@ fun ScreenshotWithReticle(
                 arrowPressHandler = arrowPressHandler,
                 modifier = Modifier.testTag(ScreenshotWithReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
-        }
 
-        var controlsSize by remember { mutableStateOf(IntSize.Zero) }
-        Controls(
-            color = Color(uiState.hoveredColor),
-            onApply = viewModel.sendColorResult!!,
-            onCancel = viewModel.sendAbortResult!!,
-            modifier = Modifier
-                .onSizeChanged { controlsSize = it }
-                .offset {
-                    calculateControlsOffset(
-                        uiState.reticleDirection,
-                        reticleInnerCircleCenter,
-                        controlsSize,
-                        drawProps.dimensions
-                    )
-                }
-        )
+            var controlsSize by remember { mutableStateOf(IntSize.Zero) }
+            Controls(
+                showButtons = uiState.showControls,
+                color = Color(uiState.hoveredColor),
+                onApply = viewModel.sendColorResult!!,
+                onCancel = viewModel.sendAbortResult!!,
+                modifier = Modifier
+                    .onSizeChanged { controlsSize = it }
+                    .offset {
+                        calculateControlsOffset(
+                            uiState.reticleDirection,
+                            reticleInnerCircleCenter,
+                            controlsSize,
+                            drawProps.dimensions
+                        )
+                    }
+            )
+        }
+    }
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
     }
 }
 
@@ -391,6 +544,7 @@ fun calculateControlsOffset(
 
 @Composable
 private fun Controls(
+    showButtons: Boolean,
     color: Color,
     onApply: () -> Unit,
     onCancel: () -> Unit,
@@ -398,7 +552,6 @@ private fun Controls(
 ) {
     Row(
         modifier = modifier
-            .width(dimensionResource(R.dimen.controls_width))
             .height(dimensionResource(R.dimen.controls_height))
             .background(
                 color = MaterialTheme.colorScheme.surface,
@@ -421,34 +574,37 @@ private fun Controls(
                 color = MaterialTheme.colorScheme.onSurface,
             )
         )
-        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
-        IconButton(
-            onClick = onApply,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = stringResource(R.string.color_picker_apply_button_text)
-            )
+        if (showButtons) {
+            Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
+            IconButton(
+                onClick = onApply,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = stringResource(R.string.color_picker_apply_button_text)
+                )
+            }
+            Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
+            IconButton(
+                onClick = onCancel,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.color_picker_cancel_button_text)
+                )
+            }
         }
         Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
-        IconButton(
-            onClick = onCancel,
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ),
-            modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = stringResource(R.string.color_picker_cancel_button_text)
-            )
-        }
     }
 }
 
@@ -472,15 +628,18 @@ private fun DrawScope.drawScreenshot(
  */
 private fun DrawScope.drawTouchscreenReticle(
     screenshotBitmap: ImageBitmap,
-    center: Offset,
+    handleCenter: Offset,
     drawProps: ReticleProps,
     bitmapPointerPositionPx: Offset,
     reticleAngle: Float,
+    reticleStyle: ReticleStyle,
+    iconPainter: Painter
 ) {
     val dimensions = drawProps.dimensions
+    val iconSize = dimensions.reticleHandleIconSizePx
 
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
-        handleCenter = center,
+        handleCenter = handleCenter,
         dimensions = dimensions,
         angle = reticleAngle
     )
@@ -495,12 +654,20 @@ private fun DrawScope.drawTouchscreenReticle(
     )
 
     // Draggable handle
-    drawCircle(
-        color = drawProps.config.reticleBackgroundColor,
-        radius = dimensions.reticleHandleSizePx / 2,
-        center = center,
-        style = Stroke(width = dimensions.reticleHandleStrokeWidth)
-    )
+    if (reticleStyle == ReticleStyle.Icon) {
+        translate(left = bitmapPointerPositionPx.x, top = bitmapPointerPositionPx.y - iconSize) {
+            with(iconPainter) {
+                draw(size = Size(iconSize, iconSize))
+            }
+        }
+    } else {
+        drawCircle(
+            color = drawProps.config.reticleBackgroundColor,
+            radius = dimensions.reticleHandleSizePx / 2,
+            center = handleCenter,
+            style = Stroke(width = dimensions.reticleHandleStrokeWidth)
+        )
+    }
 }
 
 /**

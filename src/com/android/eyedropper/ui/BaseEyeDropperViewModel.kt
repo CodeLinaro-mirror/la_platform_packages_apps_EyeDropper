@@ -106,7 +106,7 @@ abstract class BaseEyeDropperViewModel(
     /**
      * The setter for [bitmapPointerPosition].
      */
-    open fun updateBitmapPointerPosition(newOffset: Offset) {
+    protected open fun updateBitmapPointerPosition(newOffset: Offset) {
         if (!isInitialized.value) return
         val newX = newOffset.x
         val newY = newOffset.y

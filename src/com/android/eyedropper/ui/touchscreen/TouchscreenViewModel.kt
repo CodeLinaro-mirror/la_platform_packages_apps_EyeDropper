@@ -25,6 +25,7 @@ import com.android.eyedropper.ui.BaseEyeDropperViewModel
 import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
+import com.android.eyedropper.util.InputMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -52,12 +53,7 @@ class TouchscreenViewModel @Inject constructor(
 
     private var reticleDimensions: ReticleDimensions? = null
 
-    /**
-     * The display with the cursor will display its reticle. Correctness is guaranteed by the fact
-     * that there can only be one pointer.
-     */
-    private var _hasCursor = MutableStateFlow(false)
-    val hasCursor = _hasCursor.asStateFlow()
+    private var currentInputMode: InputMode? = null
 
     /**
      * Set initial reticle ring color.
@@ -65,6 +61,7 @@ class TouchscreenViewModel @Inject constructor(
     fun initialize(
         bitmap: Bitmap,
         cursorPosition: Offset?, // If null, then this display doesn't have the cursor
+        initialInputMode: InputMode,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit
     ) {
@@ -73,20 +70,21 @@ class TouchscreenViewModel @Inject constructor(
         // If first init, initialize reticle to center. Else super.init wouldve restored already
         if (isFirstInititialization && bitmapPointerPosition.value == Offset.Unspecified) {
             val initialPosition = cursorPosition ?: Offset(bitmap.width / 2f, bitmap.height / 2f)
-            updateBitmapPointerPosition(initialPosition)
+            updateBitmapPointerPosition(initialPosition, initialInputMode)
             updateHoveredColor(initialPosition.x, initialPosition.y)
         }
         updateHasCursor(cursorPosition != null)
     }
 
-    override fun updateBitmapPointerPosition(newOffset: Offset) {
+    fun updateBitmapPointerPosition(newOffset: Offset, inputMode: InputMode) {
         super.updateBitmapPointerPosition(newOffset)
         updateHoveredColor(newOffset.x, newOffset.y)
         updateReticleDirection(newOffset)
+        updateInputMode(inputMode)
     }
 
     fun updateDragging(isDragging: Boolean) {
-        _uiState.update { it.copy(isDragging = isDragging) }
+        _uiState.update { it.copy(isDragging = isDragging, showControls = !isDragging) }
     }
 
     fun updateHoveredColor(x: Float, y: Float) {
@@ -149,6 +147,27 @@ class TouchscreenViewModel @Inject constructor(
     }
 
     fun updateHasCursor(hasCursor: Boolean) {
-        _hasCursor.value = hasCursor
+        val shouldShow = if (currentInputMode == InputMode.POINTER) hasCursor else true
+        _uiState.update { it.copy(showReticle = shouldShow) }
+    }
+
+    fun updateInputMode(inputMode: InputMode) {
+        if (currentInputMode != inputMode) {
+            currentInputMode = inputMode
+            _uiState.update {
+                it.copy(
+                    showControls = when (inputMode) {
+                        InputMode.POINTER -> false
+                        InputMode.KEYBOARD -> true
+                        InputMode.TOUCHSCREEN -> !it.isDragging
+                    },
+                    reticleStyle = when (inputMode) {
+                        InputMode.POINTER, InputMode.KEYBOARD -> ReticleStyle.Icon
+                        InputMode.TOUCHSCREEN -> ReticleStyle.Handle
+                    },
+                    inputMode = inputMode
+                )
+            }
+        }
     }
 }
