@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 @RunWith(Enclosed::class)
-class ScreenshotWithReticleConfigTest {
+class TouchscreenReticleConfigTest {
 
     @RunWith(Parameterized::class)
     class ReticleDirectionTest(private val data: TestParams) {

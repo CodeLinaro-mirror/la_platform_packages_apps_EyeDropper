@@ -123,7 +123,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-object ScreenshotWithReticleTestTags {
+object TouchscreenReticleTestTags {
     const val CANVAS = "canvas"
     const val ARROW_BUTTONS_OVERLAY = "arrowButtonsOverlay"
 }
@@ -138,10 +138,10 @@ private data class ArrowInfo(
  * Displays the cursor tracking graphic.
  *
  * This Composable displays/handles:
- * (1) The screenshot, mapped 1:1 to the screen pixels.
- * (2) The reticle which tracks the cursor over the screenshot.
+ * (1) The reticle which tracks the cursor over the screenshot.
+ * (2) Input events for updating the cursor position.
  *
- * This Composable is responding for updating `TouchscreenViewModel#bitmapPointerPosition`
+ * This Composable is responsible for updating `TouchscreenViewModel#bitmapPointerPosition`
  *
  * A canvas is used for the same reasons detailed in [DesktopSelectColorOverlay]
  *
@@ -149,7 +149,7 @@ private data class ArrowInfo(
  * `j/c/g/android/apps/accessibility/auditor/ui/picker/ScreenshotWithReticleFragment`
  */
 @Composable
-fun ScreenshotWithReticle(
+fun TouchscreenReticle(
     modifier: Modifier = Modifier,
     viewModel: TouchscreenViewModel,
 ) {
@@ -197,12 +197,12 @@ fun ScreenshotWithReticle(
     val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
     val iconPainter = painterResource(id = R.drawable.ic_eyedropper_icon)
 
-    // The fullscreen container that receives input and draws the screenshot and reticle
+    // The fullscreen container that receives input and draws the reticle
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .testTag(ScreenshotWithReticleTestTags.CANVAS)
+                .testTag(TouchscreenReticleTestTags.CANVAS)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->
@@ -342,9 +342,6 @@ fun ScreenshotWithReticle(
                 .focusRequester(focusRequester)
                 .focusable()
         ) {
-            drawScreenshot(
-                screenshotBitmap = imageBitmap,
-            )
             if (uiState.showReticle) {
                 drawTouchscreenReticle(
                     screenshotBitmap = imageBitmap,
@@ -378,7 +375,7 @@ fun ScreenshotWithReticle(
                 reticleInnerCircleCenter = reticleInnerCircleCenter,
                 arcRadius = arcRadius,
                 arrowPressHandler = arrowPressHandler,
-                modifier = Modifier.testTag(ScreenshotWithReticleTestTags.ARROW_BUTTONS_OVERLAY)
+                modifier = Modifier.testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
 
             var controlsSize by remember { mutableStateOf(IntSize.Zero) }
@@ -606,18 +603,6 @@ private fun Controls(
         }
         Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
     }
-}
-
-/**
- * Draw [screenshotBitmap] at the top-left corner.
- */
-private fun DrawScope.drawScreenshot(
-    screenshotBitmap: ImageBitmap,
-) {
-    drawImage(
-        image = screenshotBitmap,
-        dstOffset = IntOffset.Zero,
-    )
 }
 
 /**
