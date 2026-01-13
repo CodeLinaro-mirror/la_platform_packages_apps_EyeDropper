@@ -280,6 +280,35 @@ class TouchscreenReticleTest {
         }
 
         @Test
+        fun animateReticleAngle_respectsDuration() {
+            composeTestRule.mainClock.autoAdvance = false
+            var reticleDirection by mutableStateOf(ReticleDirection.RIGHT)
+            val animatedAngle = Animatable(reticleDirection.toAngle())
+
+            composeTestRule.setContent {
+                AnimateReticleAngle(
+                    reticleDirection = reticleDirection,
+                    animatedAngle = animatedAngle
+                )
+            }
+
+            // Initial state
+            assertThat(animatedAngle.value).isEqualTo(ReticleDirection.RIGHT.toAngle())
+
+            // Change direction to trigger recomposition
+            reticleDirection = ReticleDirection.TOP // -90 degrees
+
+            // Advance by 150ms (halfway of 300ms)
+            composeTestRule.mainClock.advanceTimeBy(150)
+            assertThat(animatedAngle.value).isLessThan(0f)
+            assertThat(animatedAngle.value).isGreaterThan(-90f)
+
+            // Advance by remaining 150ms + buffer
+            composeTestRule.mainClock.advanceTimeBy(200)
+            assertThat(animatedAngle.value).isWithin(0.1f).of(ReticleDirection.TOP.toAngle())
+        }
+
+        @Test
         fun touchscreenReticle_controlsAnimation_isAnimated() {
             composeTestRule.mainClock.autoAdvance = false
             uiStateStateFlow.value =
