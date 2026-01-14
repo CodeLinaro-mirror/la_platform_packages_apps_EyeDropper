@@ -59,7 +59,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 
 @RunWith(Enclosed::class)
-class ScreenshotWithReticleTest {
+class TouchscreenReticleTest {
 
     @RunWith(AndroidJUnit4::class)
     class RegularTests {
@@ -82,94 +82,94 @@ class ScreenshotWithReticleTest {
         }
 
         @Test
-        fun screenshotWithReticle_onLaunch_takesFocus() {
+        fun touchscreenReticle_onLaunch_takesFocus() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
             composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .assertExists()
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .assertIsFocused()
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .assertIsDisplayed()
         }
 
         @Test
-        fun screenshotWithReticle_onClick_callsCallback() {
+        fun touchscreenReticle_onClick_callsCallback() {
             // Set inputMode to POINTER to allow click at any spot to send result
             uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
 
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performClick()
 
             verify(mockViewModel.sendColorResult)?.invoke()
         }
 
         @Test
-        fun screenshotWithReticle_onEnter_callsCallback() {
+        fun touchscreenReticle_onEnter_callsCallback() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performKeyInput { pressKey(Key.Enter) }
 
             verify(mockViewModel.sendColorResult)?.invoke()
         }
 
         @Test
-        fun screenshotWithReticle_onEsc_aborts() {
+        fun touchscreenReticle_onEsc_aborts() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performKeyInput { pressKey(Key.Escape) }
 
             verify(mockViewModel.sendAbortResult)?.invoke()
         }
 
         @Test
-        fun screenshotWithReticle_controlBar_selectClicked() {
+        fun touchscreenReticle_controlBar_selectClicked() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
             composeTestRule.onNodeWithContentDescription("Apply").performClick()
             verify(mockViewModel.sendColorResult)?.invoke()
         }
 
         @Test
-        fun screenshotWithReticle_controlBar_cancelClicked() {
+        fun touchscreenReticle_controlBar_cancelClicked() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
             composeTestRule.onNodeWithContentDescription("Cancel").performClick()
             verify(mockViewModel.sendAbortResult)?.invoke()
         }
 
         @Test
-        fun screenshotWithReticle_arrowButtonsOverlay_displayed() {
+        fun touchscreenReticle_arrowButtonsOverlay_displayed() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
             composeTestRule.onNodeWithTag("arrowButtonsOverlay").assertExists()
         }
 
         @Test
-        fun screenshotWithReticle_showControlsFalse_hidesButtonsPreservesText() {
+        fun touchscreenReticle_showControlsFalse_hidesButtonsPreservesText() {
             // Set showControls to false
             uiStateStateFlow.value =
                 TouchscreenReticleState(showControls = false, hoveredColor = 0xFF0000)
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
 
             // Buttons should not exist
@@ -181,12 +181,12 @@ class ScreenshotWithReticleTest {
         }
 
         @Test
-        fun screenshotWithReticle_showControlsTrue_showsButtonsAndText() {
+        fun touchscreenReticle_showControlsTrue_showsButtonsAndText() {
             // Set showControls to true
             uiStateStateFlow.value =
                 TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
 
             // Buttons should exist
@@ -199,20 +199,20 @@ class ScreenshotWithReticleTest {
 
         @OptIn(ExperimentalTestApi::class)
         @Test
-        fun screenshotWithReticle_pointerEnterExit_updatesCursorVisibility() {
+        fun touchscreenReticle_pointerEnterExit_updatesCursorVisibility() {
             composeTestRule.setContent {
-                ScreenshotWithReticle(viewModel = mockViewModel)
+                TouchscreenReticle(viewModel = mockViewModel)
             }
             composeTestRule.waitForIdle()
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performMouseInput {
                     enter(Offset(100f, 100f))
                 }
             composeTestRule.waitForIdle()
             verify(mockViewModel).updateHasCursor(true)
 
-            composeTestRule.onNodeWithTag(ScreenshotWithReticleTestTags.CANVAS)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performMouseInput {
                     exit(Offset(100f, 100f))
                 }
@@ -288,7 +288,7 @@ class ScreenshotWithReticleTest {
         @Test
         fun arrowButton_tapped_callsUpdateBitmapPointerPosition() {
             pointerPositionStateFlow.value = testParams.initialPosition
-            composeTestRule.setContent { ScreenshotWithReticle(viewModel = mockViewModel) }
+            composeTestRule.setContent { TouchscreenReticle(viewModel = mockViewModel) }
             composeTestRule.onNodeWithContentDescription(testParams.direction).performClick()
             verify(mockViewModel).updateBitmapPointerPosition(
                 testParams.expectedTapOffset,
@@ -299,7 +299,7 @@ class ScreenshotWithReticleTest {
         @Test
         fun arrowButton_longPressed_callsUpdateBitmapPointerPosition() {
             pointerPositionStateFlow.value = testParams.initialPosition
-            composeTestRule.setContent { ScreenshotWithReticle(viewModel = mockViewModel) }
+            composeTestRule.setContent { TouchscreenReticle(viewModel = mockViewModel) }
             composeTestRule.onNodeWithContentDescription(testParams.direction)
                 .performTouchInput { longClick() }
             verify(mockViewModel).updateBitmapPointerPosition(
