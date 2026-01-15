@@ -24,9 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.integerResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import com.android.eyedropper.R
@@ -36,8 +34,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-const val ARROW_PADDING_PX = 20f // Distance from inner circle edge to arrow center
-const val ARROW_TOUCH_SLOP_PX = 12f // Expand touch target for easier tapping
 const val LONG_PRESS_MOVE_PX = 10
 
 /**
@@ -114,87 +110,75 @@ data class ReticleProps(
 // Composable to load and remember ReticleDrawData
 @Composable
 fun getReticleDrawProps(density: Density): ReticleProps {
-    val reticleBackgroundWidthPx = dimensionResource(
-        R.dimen.reticle_magnify_view_background_width
-    ).toPx(density)
-    val reticleBackgroundLargeCornerRadius = dimensionResource(
-        R.dimen.reticle_background_large_corner_radius
-    ).toPx(density)
-    val reticleBackgroundSmallCornerRadius = dimensionResource(
-        R.dimen.reticle_background_small_corner_radius
-    ).toPx(density)
+    val context = LocalContext.current
+    val res = context.resources
+    val theme = context.theme
 
-    val reticleInnerCircleSizePx = dimensionResource(
-        R.dimen.reticle_magnify_view_inner_circle_size
-    ).toPx(density)
-    val reticleInnerCircleOutlineWidth = dimensionResource(
-        R.dimen.reticle_inner_circle_outline_width
-    ).toPx(density)
-    val reticlePixelBorderWidth = dimensionResource(
-        R.dimen.reticle_pixel_border_width
-    ).toPx(density)
-    val reticleCenterPixelHighlightCornerRadius = dimensionResource(
-        R.dimen.reticle_center_pixel_highlight_corner_radius
-    ).toPx(density)
-    val reticleCenterPixelHighlightStrokeWidth = dimensionResource(
-        R.dimen.reticle_center_pixel_highlight_stroke_width
-    ).toPx(density)
-    val reticleHandleStrokeWidth = dimensionResource(
-        R.dimen.reticle_handle_stroke_width
-    ).toPx(density)
-    val reticleRingWidthPx = dimensionResource(
-        R.dimen.reticle_magnify_view_outer_ring_width
-    ).toPx(density)
-
-    val handleMarginTopPx = dimensionResource(R.dimen.reticle_handle_view_margin_top).toPx(density)
-
-    val containerColor = MaterialTheme.colorScheme.surfaceVariant
-
-    val magnifiedPatchNumPx = integerResource(R.integer.touchscreen_magnified_patch_num_px)
-    val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px)
-    val controlPanelVerticalOffsetPx = dimensionResource(
-        R.dimen.control_panel_vertical_offset
-    ).toPx(density)
-    val controlsHeightPx = dimensionResource(R.dimen.controls_height).toPx(density)
-    val reticleOutlineColor = MaterialTheme.colorScheme.onSurface
-    val reticleBackgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val reticleShadowColor = colorResource(R.color.reticle_shadow_color)
-    val handleSizePx = dimensionResource(R.dimen.reticle_handle_size).toPx(density)
-    val handleIconSizePx = dimensionResource(R.dimen.reticle_handle_icon_size).toPx(density)
-
-    val reticleShadowRadiusPx = dimensionResource(R.dimen.reticle_shadow_radius).toPx(density)
-    val reticleShadowDyPx = dimensionResource(R.dimen.reticle_shadow_dy).toPx(density)
-
+    val colorScheme = MaterialTheme.colorScheme
+    val reticleOutlineColor = colorScheme.onSurface
+    val reticleBackgroundColor = colorScheme.surfaceContainerHigh
+    val containerColor = colorScheme.surfaceVariant
     val iconBitmap = ComposableDrawableLoader.drawableToBitmap(R.drawable.ic_eyedropper_icon)
 
-    return remember(density, reticleOutlineColor, reticleBackgroundColor, containerColor) {
+    return remember(
+        density,
+        res,
+        theme,
+        colorScheme,
+        iconBitmap
+    ) {
         ReticleProps(
             dimensions = ReticleDimensions(
-                reticleBackgroundWidthPx = reticleBackgroundWidthPx,
-                reticleBackgroundLargeCornerRadius = reticleBackgroundLargeCornerRadius,
-                reticleBackgroundSmallCornerRadius = reticleBackgroundSmallCornerRadius,
-                reticleInnerCircleSizePx = reticleInnerCircleSizePx,
-                reticleInnerCircleOutlineWidth = reticleInnerCircleOutlineWidth,
-                reticlePixelBorderWidth = reticlePixelBorderWidth,
-                reticleCenterPixelHighlightCornerRadius = reticleCenterPixelHighlightCornerRadius,
-                reticleCenterPixelHighlightStrokeWidth = reticleCenterPixelHighlightStrokeWidth,
-                reticleHandleStrokeWidth = reticleHandleStrokeWidth,
-                reticleRingWidthPx = reticleRingWidthPx,
-                handleMarginTopPx = handleMarginTopPx,
-                controlPanelVerticalOffsetPx = controlPanelVerticalOffsetPx,
-                controlsHeightPx = controlsHeightPx,
-                reticleHandleSizePx = handleSizePx,
-                reticleHandleIconSizePx = handleIconSizePx,
-                reticleShadowRadiusPx = reticleShadowRadiusPx,
-                reticleShadowDyPx = reticleShadowDyPx,
-            ),
+                reticleBackgroundWidthPx = res.getDimension(
+                    R.dimen.reticle_magnify_view_background_width
+                ),
+                reticleBackgroundLargeCornerRadius = res.getDimension(
+                    R.dimen.reticle_background_large_corner_radius
+                ),
+                reticleBackgroundSmallCornerRadius = res.getDimension(
+                    R.dimen.reticle_background_small_corner_radius
+                ),
+                reticleInnerCircleSizePx = res.getDimension(
+                    R.dimen.reticle_magnify_view_inner_circle_size
+                ),
+                reticleInnerCircleOutlineWidth = res.getDimension(
+                    R.dimen.reticle_inner_circle_outline_width
+                ),
+                reticlePixelBorderWidth = res.getDimension(
+                    R.dimen.reticle_pixel_border_width
+                ),
+                reticleCenterPixelHighlightCornerRadius = res.getDimension(
+                    R.dimen.reticle_center_pixel_highlight_corner_radius
+                ),
+                reticleCenterPixelHighlightStrokeWidth = res.getDimension(
+                    R.dimen.reticle_center_pixel_highlight_stroke_width
+                ),
+                reticleHandleStrokeWidth = res.getDimension(
+                    R.dimen.reticle_handle_stroke_width
+                ),
+                reticleRingWidthPx = res.getDimension(
+                    R.dimen.reticle_magnify_view_outer_ring_width
+                ),
+                handleMarginTopPx = res.getDimension(R.dimen.reticle_handle_view_margin_top),
+                controlPanelVerticalOffsetPx = res.getDimension(
+                    R.dimen.control_panel_vertical_offset
+                ),
+                controlsHeightPx = res.getDimension(R.dimen.controls_height),
+                reticleHandleSizePx = res.getDimension(R.dimen.reticle_handle_size),
+                reticleHandleIconSizePx = res.getDimension(R.dimen.reticle_handle_icon_size),
+                reticleShadowRadiusPx = res.getDimension(R.dimen.reticle_shadow_radius),
+                reticleShadowDyPx = res.getDimension(R.dimen.reticle_shadow_dy),
+
+                ),
             config = ReticleConfig(
-                magnifiedPatchNumPx = magnifiedPatchNumPx,
-                keyMoveAmountPx = keyMoveAmountPx,
+                magnifiedPatchNumPx = res.getInteger(
+                    R.integer.touchscreen_magnified_patch_num_px
+                ),
+                keyMoveAmountPx = res.getInteger(R.integer.key_move_amount_px),
                 containerColor = containerColor,
                 reticleOutlineColor = reticleOutlineColor,
                 reticleBackgroundColor = reticleBackgroundColor,
-                reticleShadowColor = reticleShadowColor,
+                reticleShadowColor = Color(res.getColor(R.color.reticle_shadow_color, theme)),
                 iconBitmap = iconBitmap,
             )
         )
