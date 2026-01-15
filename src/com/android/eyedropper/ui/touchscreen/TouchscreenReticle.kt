@@ -317,7 +317,7 @@ fun TouchscreenReticle(
                                     handled = true
                                 }
 
-                                Key.Escape -> {
+                                Key.Escape, Key.Back -> {
                                     viewModel.sendAbortResult?.invoke()
                                     handled = true
                                 }

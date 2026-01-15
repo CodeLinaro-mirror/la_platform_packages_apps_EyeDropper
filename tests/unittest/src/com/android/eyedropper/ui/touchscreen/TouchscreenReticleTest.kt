@@ -140,6 +140,18 @@ class TouchscreenReticleTest {
         }
 
         @Test
+        fun touchscreenReticle_onBack_aborts() {
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.Back) }
+
+            verify(mockViewModel.sendAbortResult)?.invoke()
+        }
+
+        @Test
         fun touchscreenReticle_controlBar_selectClicked() {
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
