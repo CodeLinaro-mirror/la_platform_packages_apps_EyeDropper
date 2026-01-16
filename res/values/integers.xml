@@ -20,5 +20,6 @@
     <integer name="key_move_amount_px">1</integer>
 
     <integer name="apply_cancel_button_rounded_corner_percent">15</integer>
+    <integer name="reticle_animation_duration_ms">300</integer>
 
 </resources>

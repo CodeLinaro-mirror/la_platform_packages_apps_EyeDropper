@@ -20,10 +20,12 @@ import android.view.PointerIcon.TYPE_NULL
 import android.view.PointerIcon.getSystemIcon
 import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -33,11 +35,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -46,10 +50,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,23 +63,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PaintingStyle
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -95,7 +106,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -195,7 +205,18 @@ fun TouchscreenReticle(
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px).toFloat()
 
     val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
-    val iconPainter = painterResource(id = R.drawable.ic_eyedropper_icon)
+
+    val shadowPaint = remember(drawProps) {
+        Paint().asFrameworkPaint().apply {
+            color = android.graphics.Color.BLACK
+            setShadowLayer(
+                drawProps.dimensions.reticleShadowRadiusPx,
+                0f,
+                drawProps.dimensions.reticleShadowDyPx,
+                drawProps.config.reticleShadowColor.toArgb()
+            )
+        }
+    }
 
     // The fullscreen container that receives input and draws the reticle
     Box(modifier = modifier.fillMaxSize()) {
@@ -206,6 +227,7 @@ fun TouchscreenReticle(
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->
+                            focusRequester.requestFocus()
                             viewModel.updateDragging(true)
                         },
                         onDragEnd = { viewModel.updateDragging(false) },
@@ -254,6 +276,7 @@ fun TouchscreenReticle(
                             when (event.type) {
                                 PointerEventType.Move -> {
                                     if (!change.pressed) {
+                                        focusRequester.requestFocus()
                                         viewModel.updateBitmapPointerPosition(
                                             newPos,
                                             InputMode.POINTER
@@ -276,6 +299,7 @@ fun TouchscreenReticle(
                     // Choose this over .clickable() because clickable doesn't provide click
                     // location, so this provides slightly higher precision than mousePosition
                     detectTapGestures { offset ->
+                        focusRequester.requestFocus()
                         if (uiState.inputMode != InputMode.TOUCHSCREEN) {
                             // Bitmap#getPixel requires Int
                             viewModel.sendColorResult?.invoke()
@@ -350,7 +374,7 @@ fun TouchscreenReticle(
                     bitmapPointerPositionPx = bitmapPointerPosition,
                     reticleAngle = animatedAngle.value,
                     reticleStyle = uiState.reticleStyle,
-                    iconPainter = iconPainter
+                    shadowPaint = shadowPaint
                 )
             }
         }
@@ -375,6 +399,7 @@ fun TouchscreenReticle(
                 reticleInnerCircleCenter = reticleInnerCircleCenter,
                 arcRadius = arcRadius,
                 arrowPressHandler = arrowPressHandler,
+                tint = drawProps.config.reticleOutlineColor,
                 modifier = Modifier.testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
 
@@ -408,6 +433,7 @@ private fun ArrowButtonsOverlay(
     reticleInnerCircleCenter: Offset,
     arcRadius: Int,
     arrowPressHandler: (ReticleDirectionButton, Int) -> Unit,
+    tint: Color,
 ) {
     val arrowButtonInfos =
         listOf(
@@ -441,6 +467,7 @@ private fun ArrowButtonsOverlay(
                 arcRadius = arcRadius,
                 onTap = { arrowPressHandler(info.direction, 1) },
                 onLongPress = { arrowPressHandler(info.direction, LONG_PRESS_MOVE_PX) },
+                tint = tint
             )
         }
     }
@@ -453,6 +480,7 @@ private fun ArrowButton(
     arcRadius: Int,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
+    tint: Color,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val iconButtonSize = dimensionResource(R.dimen.icon_button_size)
@@ -468,9 +496,10 @@ private fun ArrowButton(
                 )
                 IntOffset(position.x.roundToInt(), position.y.roundToInt())
             }
+            .clip(CircleShape)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = onTap,
                 onLongClick = onLongPress
             ),
@@ -479,7 +508,8 @@ private fun ArrowButton(
         Icon(
             imageVector = arrowInfo.icon,
             contentDescription = stringResource(arrowInfo.contentDescriptionRes),
-            modifier = Modifier.size(iconSize)
+            modifier = Modifier.size(iconSize),
+            tint = tint
         )
     }
 }
@@ -492,6 +522,7 @@ fun AnimateReticleAngle(
     reticleDirection: ReticleDirection,
     animatedAngle: Animatable<Float, *>
 ) {
+    val duration = integerResource(R.integer.reticle_animation_duration_ms)
     LaunchedEffect(reticleDirection) {
         val targetAngle = reticleDirection.toAngle()
         val currentAngle = animatedAngle.value
@@ -501,7 +532,7 @@ fun AnimateReticleAngle(
 
         animatedAngle.animateTo(
             targetValue = adjustedTarget,
-            animationSpec = spring()
+            animationSpec = tween(durationMillis = duration, easing = FastOutSlowInEasing)
         )
     }
 }
@@ -547,61 +578,78 @@ private fun Controls(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .height(dimensionResource(R.dimen.controls_height))
-            .background(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius))
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+    Surface(
+        modifier = modifier.height(dimensionResource(R.dimen.controls_height)),
+        shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
     ) {
-        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
-        Text(
-            text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
-            modifier = Modifier
-                .width(dimensionResource(R.dimen.controls_text_width))
-                .height(dimensionResource(R.dimen.controls_text_height)),
-            style = TextStyle(
-                fontSize = dimensionResource(R.dimen.static_title_small_size).value.sp,
-                lineHeight = dimensionResource(R.dimen.static_title_small_line_height).value.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight(700),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        )
-        if (showButtons) {
-            Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
-            IconButton(
-                onClick = onApply,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = stringResource(R.string.color_picker_apply_button_text)
+        Row(
+            modifier = Modifier.fillMaxHeight(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
+            Text(
+                text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
+                modifier = Modifier
+                    .width(dimensionResource(R.dimen.controls_text_width))
+                    .height(dimensionResource(R.dimen.controls_text_height)),
+                style = TextStyle(
+                    fontSize = dimensionResource(R.dimen.static_title_small_size).value.sp,
+                    lineHeight = dimensionResource(R.dimen.static_title_small_line_height).value.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight(700),
                 )
+            )
+            AnimatedVisibility(
+                visible = showButtons,
+                modifier = Modifier.clip(
+                    RoundedCornerShape(
+                        topStart = dimensionResource(R.dimen.controls_corner_radius),
+                        bottomStart = dimensionResource(R.dimen.controls_corner_radius)
+                    )
+                )
+            ) {
+                ControlButtons(onApply, onCancel)
             }
             Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
-            IconButton(
-                onClick = onCancel,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_button_size))
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.color_picker_cancel_button_text)
+        }
+    }
+}
+
+@Composable
+private fun ControlButtons(
+    onApply: () -> Unit,
+    onCancel: () -> Unit
+) {
+    Row {
+        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
+        FilledIconButton(
+            onClick = onCancel,
+            modifier = Modifier
+                .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .focusRing(MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = stringResource(
+                    R.string.color_picker_cancel_button_text
                 )
-            }
+            )
         }
         Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
+        FilledIconButton(
+            onClick = onApply,
+            modifier = Modifier
+                .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .focusRing(MaterialTheme.colorScheme.primary)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = stringResource(R.string.color_picker_apply_button_text)
+            )
+        }
     }
 }
 
@@ -618,10 +666,9 @@ private fun DrawScope.drawTouchscreenReticle(
     bitmapPointerPositionPx: Offset,
     reticleAngle: Float,
     reticleStyle: ReticleStyle,
-    iconPainter: Painter
+    shadowPaint: android.graphics.Paint
 ) {
     val dimensions = drawProps.dimensions
-    val iconSize = dimensions.reticleHandleIconSizePx
 
     val reticleInnerCircleCenter = getReticleInnerCircleCenter(
         handleCenter = handleCenter,
@@ -629,7 +676,7 @@ private fun DrawScope.drawTouchscreenReticle(
         angle = reticleAngle
     )
 
-    drawReticleBackground(reticleInnerCircleCenter, reticleAngle, drawProps)
+    drawReticleBackground(reticleInnerCircleCenter, reticleAngle, drawProps, shadowPaint)
 
     drawMagnifiedContent(
         screenshotBitmap,
@@ -638,14 +685,50 @@ private fun DrawScope.drawTouchscreenReticle(
         drawProps
     )
 
+    drawDraggableHandle(
+        reticleStyle = reticleStyle,
+        drawProps = drawProps,
+        bitmapPointerPositionPx = bitmapPointerPositionPx,
+        handleCenter = handleCenter,
+        shadowPaint = shadowPaint
+    )
+}
+
+private fun DrawScope.drawDraggableHandle(
+    reticleStyle: ReticleStyle,
+    drawProps: ReticleProps,
+    bitmapPointerPositionPx: Offset,
+    handleCenter: Offset,
+    shadowPaint: android.graphics.Paint
+) {
+    val dimensions = drawProps.dimensions
+    val iconSize = dimensions.reticleHandleIconSizePx
+
     // Draggable handle
     if (reticleStyle == ReticleStyle.Icon) {
-        translate(left = bitmapPointerPositionPx.x, top = bitmapPointerPositionPx.y - iconSize) {
-            with(iconPainter) {
-                draw(size = Size(iconSize, iconSize))
+        val iconBitmap = drawProps.config.iconBitmap
+        val iconTopLeft = Offset(
+            bitmapPointerPositionPx.x,
+            bitmapPointerPositionPx.y - iconSize
+        )
+        drawIntoCanvas { canvas ->
+            val paint = Paint().apply {
+                asFrameworkPaint().set(shadowPaint)
+                colorFilter = ColorFilter.tint(drawProps.config.reticleShadowColor, BlendMode.SrcIn)
             }
+            canvas.drawImage(iconBitmap, iconTopLeft, paint)
         }
+        drawImage(iconBitmap, iconTopLeft)
     } else {
+        drawIntoCanvas { canvas ->
+            val paint = Paint().apply {
+                asFrameworkPaint().set(shadowPaint)
+                style = PaintingStyle.Stroke
+                strokeWidth = dimensions.reticleHandleStrokeWidth
+            }
+            canvas.drawCircle(handleCenter, dimensions.reticleHandleSizePx / 2, paint)
+        }
+
         drawCircle(
             color = drawProps.config.reticleBackgroundColor,
             radius = dimensions.reticleHandleSizePx / 2,
@@ -670,7 +753,8 @@ private fun DrawScope.drawTouchscreenReticle(
 private fun DrawScope.drawReticleBackground(
     reticleInnerCircleCenter: Offset,
     reticleAngle: Float,
-    drawProps: ReticleProps
+    drawProps: ReticleProps,
+    shadowPaint: android.graphics.Paint
 ) {
     val dimensions = drawProps.dimensions
     val rotationDegrees = reticleAngle + 135f // 135f = 45f + 90f
@@ -694,6 +778,10 @@ private fun DrawScope.drawReticleBackground(
                     bottomLeft = CornerRadius(dimensions.reticleBackgroundLargeCornerRadius)
                 )
             )
+        }
+
+        drawIntoCanvas { canvas ->
+            canvas.drawPath(path, Paint().apply { asFrameworkPaint().set(shadowPaint) })
         }
 
         drawPath(
@@ -876,4 +964,25 @@ fun getReticleInnerCircleCenter(
     val circleCenterY =
         handleCenter.y + distanceToCircle * sin(angleInRadians).toFloat()
     return Offset(circleCenterX, circleCenterY)
+}
+
+private fun Modifier.focusRing(color: Color) = composed {
+    val strokeWidth = dimensionResource(R.dimen.focus_ring_stroke_width).value
+    val inset = dimensionResource(R.dimen.focus_ring_inset).value
+    var isFocused by remember { mutableStateOf(false) }
+    this
+        .onFocusChanged { isFocused = it.isFocused }
+        .drawWithContent {
+            drawContent()
+            if (isFocused) {
+                val strokeWidthPx = strokeWidth * density
+                val insetPx = inset * density
+                val radius = (size.minDimension / 2) - insetPx - (strokeWidthPx / 2)
+                drawCircle(
+                    color = color,
+                    radius = radius,
+                    style = Stroke(width = strokeWidthPx)
+                )
+            }
+        }
 }
