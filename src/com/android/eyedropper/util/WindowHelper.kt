@@ -18,10 +18,13 @@ package com.android.eyedropper.util
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Region
 import android.hardware.display.DisplayManager
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.WindowMetrics
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,26 +33,30 @@ class WindowHelper @Inject constructor(
     private val displayManager: DisplayManager
 ) {
     private fun getFocusedTransparentOverlayLayoutParams(): WindowManager.LayoutParams {
-        val layoutFlags =
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or // Ignore parent constraints
-                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS // Extend out of screen
+        val layoutFlags = WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
 
         val layoutParams = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, // Span entire width
             WindowManager.LayoutParams.MATCH_PARENT, // Span entire height
             WindowManager.LayoutParams.TYPE_SCREENSHOT, // Highest Z-order to emulate pointer
             layoutFlags,
-            PixelFormat.TRANSLUCENT // Make window background transparent
+            PixelFormat.TRANSPARENT // Make window background transparent
         ).apply {
             title = "EyeDropperOverlay"
             gravity = Gravity.TOP or Gravity.START // Set origin to be top left
+
+            // Set the flag so input events can be passed through to surfaces behind this window
+            privateFlags = privateFlags or WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERLAY
         }
         return layoutParams
     }
 
     fun addFocusedTransparentOverlay(windowManager: WindowManager, view: View) {
         val layoutParams = getFocusedTransparentOverlayLayoutParams()
+
+        view.addOnAttachStateChangeListener(
+            AttachStateChangeListener(windowManager.maximumWindowMetrics)
+        )
         windowManager.addView(view, layoutParams)
     }
 
@@ -67,5 +74,23 @@ class WindowHelper @Inject constructor(
 
     fun getWindowManager(displayContext: Context): WindowManager {
         return displayContext.getSystemService(WindowManager::class.java)
+    }
+
+    private class AttachStateChangeListener(private val metrics: WindowMetrics) :
+        View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {
+            v.removeOnAttachStateChangeListener(this)
+
+            val bounds = metrics.bounds
+            val navBarInset = metrics.windowInsets.getInsets(
+                WindowInsets.Type.navigationBars()
+            ).bottom
+
+            val touchableRegion =
+                Region(0, 0, bounds.width(), bounds.height() - navBarInset)
+            checkNotNull(v.rootSurfaceControl).setTouchableRegion(touchableRegion)
+        }
+
+        override fun onViewDetachedFromWindow(v: View) {}
     }
 }
