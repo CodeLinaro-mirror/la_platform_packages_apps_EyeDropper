@@ -420,5 +420,49 @@ class TouchscreenViewModelTest {
             Truth.assertThat(viewModel.uiState.value.reticleDirection)
                 .isEqualTo(ReticleDirection.BOTTOM_LEFT)
         }
+
+        @Test
+        fun updateInputMode_pointerHiddenToTouchscreen_showsReticle() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                Offset(50f, 50f),
+                InputMode.POINTER,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+
+            // Simulate cursor exit
+            viewModel.updateHasCursor(false)
+            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+
+            // Switch to touchscreen
+            viewModel.updateInputMode(InputMode.TOUCHSCREEN)
+
+            // Reticle should be shown
+            Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+        }
+
+        @Test
+        fun updateInputMode_pointerHidden_remainsHidden() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                Offset(50f, 50f),
+                InputMode.POINTER,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+
+            // Simulate cursor exit (simulating a move to another screen)
+            viewModel.updateHasCursor(false)
+            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+
+            viewModel.updateInputMode(InputMode.POINTER)
+
+            // Reticle should remain hidden because we are still in POINTER mode on another screen
+            // and haven't received an Enter event.
+            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+        }
     }
 }
