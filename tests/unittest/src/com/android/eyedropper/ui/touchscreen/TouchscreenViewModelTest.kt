@@ -326,16 +326,18 @@ class TouchscreenViewModelTest {
             viewModel.initialize(
                 bitmap,
                 Offset(50f, 50f),
-                InputMode.POINTER,
+                InputMode.TOUCHSCREEN, // Start with TOUCHSCREEN to verify transition
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
 
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.POINTER)
 
-            viewModel.updateHasCursor(true)
+            viewModel.updateHasCursor(true, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.POINTER)
         }
 
         @Test
@@ -349,8 +351,9 @@ class TouchscreenViewModelTest {
                 mockOnSelectionCanceled
             )
 
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.TOUCHSCREEN)
             Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.TOUCHSCREEN)
         }
 
         @Test
@@ -433,7 +436,7 @@ class TouchscreenViewModelTest {
             )
 
             // Simulate cursor exit
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
 
             // Switch to touchscreen
@@ -455,7 +458,7 @@ class TouchscreenViewModelTest {
             )
 
             // Simulate cursor exit (simulating a move to another screen)
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
 
             viewModel.updateInputMode(InputMode.POINTER)
@@ -464,5 +467,7 @@ class TouchscreenViewModelTest {
             // and haven't received an Enter event.
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
         }
+
+
     }
 }

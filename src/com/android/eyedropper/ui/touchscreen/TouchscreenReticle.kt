@@ -275,13 +275,10 @@ fun TouchscreenReticle(
                             val change = event.changes.first()
                             val inputMode = getInputMode(event.motionEvent) ?: continue
 
-                            if (inputMode != InputMode.POINTER) {
-                                continue
-                            }
                             val newPos = change.position
                             when (event.type) {
                                 PointerEventType.Move -> {
-                                    if (!change.pressed) {
+                                    if (inputMode == InputMode.POINTER && !change.pressed) {
                                         focusRequester.requestFocus()
                                         viewModel.updateBitmapPointerPosition(
                                             newPos,
@@ -291,11 +288,15 @@ fun TouchscreenReticle(
                                 }
 
                                 PointerEventType.Enter -> {
-                                    viewModel.updateHasCursor(true)
+                                    viewModel.updateHasCursor(true, inputMode)
                                 }
 
                                 PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false)
+                                    viewModel.updateHasCursor(false, inputMode)
+                                }
+
+                                PointerEventType.Press -> {
+                                    viewModel.updateHasCursor(true, inputMode)
                                 }
                             }
                         }

@@ -73,7 +73,7 @@ class TouchscreenViewModel @Inject constructor(
             updateBitmapPointerPosition(initialPosition, initialInputMode)
             updateHoveredColor(initialPosition.x, initialPosition.y)
         }
-        updateHasCursor(cursorPosition != null)
+        updateHasCursor(cursorPosition != null, initialInputMode)
     }
 
     fun updateBitmapPointerPosition(newOffset: Offset, inputMode: InputMode) {
@@ -148,8 +148,9 @@ class TouchscreenViewModel @Inject constructor(
         _uiState.update { it.copy(reticleDirection = newDirection) }
     }
 
-    fun updateHasCursor(hasCursor: Boolean) {
-        val shouldShow = if (currentInputMode == InputMode.POINTER) hasCursor else true
+    fun updateHasCursor(hasCursor: Boolean, inputMode: InputMode) {
+        updateInputMode(inputMode)
+        val shouldShow = if (inputMode == InputMode.POINTER) hasCursor else true
         _uiState.update { it.copy(showReticle = shouldShow) }
     }
 

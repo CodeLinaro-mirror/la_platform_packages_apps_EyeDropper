@@ -242,14 +242,14 @@ class TouchscreenReticleTest {
                     enter(Offset(100f, 100f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(true)
+            verify(mockViewModel).updateHasCursor(true, InputMode.POINTER)
 
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performMouseInput {
                     exit(Offset(100f, 100f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(false)
+            verify(mockViewModel).updateHasCursor(false, InputMode.POINTER)
         }
 
         @Test
@@ -387,8 +387,8 @@ class TouchscreenReticleTest {
         }
 
         @Test
-        fun touchscreenReticle_touchInput_doesNotUpdateCursorVisibility() {
-            // Verify that Touch inputs (which are not InputMode.POINTER) do not trigger
+        fun touchscreenReticle_touchInput_updatesCursorVisibility() {
+            // Verify that Touch inputs (which are not InputMode.POINTER) do trigger
             // cursor visibility updates in the pointerInput block.
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
@@ -404,10 +404,8 @@ class TouchscreenReticleTest {
             composeTestRule.waitForIdle()
 
             // updateHasCursor is called by Enter/Exit events in the same block as the getInputMode
-            // check. If the check works (or if Touch doesn't trigger Enter/Exit), this should
-            // never be called.
-            verify(mockViewModel, org.mockito.kotlin.never())
-                .updateHasCursor(org.mockito.kotlin.any())
+            // check. Touch down triggers an Enter event with SOURCE_TOUCHSCREEN.
+            verify(mockViewModel).updateHasCursor(true, InputMode.TOUCHSCREEN)
         }
     }
 
