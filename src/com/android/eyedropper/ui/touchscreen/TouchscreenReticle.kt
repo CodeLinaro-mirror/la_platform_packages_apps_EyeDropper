@@ -127,6 +127,7 @@ import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
 import com.android.eyedropper.ui.utils.getHandleCenterOffset
 import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.util.InputMode
+import com.android.eyedropper.util.getInputMode
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -272,6 +273,11 @@ fun TouchscreenReticle(
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.first()
+                            val inputMode = getInputMode(event.motionEvent) ?: continue
+
+                            if (inputMode != InputMode.POINTER) {
+                                continue
+                            }
                             val newPos = change.position
                             when (event.type) {
                                 PointerEventType.Move -> {
@@ -279,7 +285,7 @@ fun TouchscreenReticle(
                                         focusRequester.requestFocus()
                                         viewModel.updateBitmapPointerPosition(
                                             newPos,
-                                            InputMode.POINTER
+                                            inputMode
                                         )
                                     }
                                 }

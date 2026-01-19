@@ -361,6 +361,54 @@ class TouchscreenReticleTest {
 
             assertThat(applyBounds.left).isGreaterThan(cancelBounds.right)
         }
+
+        @Test
+        fun touchscreenReticle_mouseHover_updatesPosition() {
+            // Set inputMode to POINTER to ensure updateBitmapPointerPosition is relevant
+            uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
+
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            val startPosition = Offset(100f, 100f)
+            val targetPosition = Offset(200f, 200f)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performMouseInput {
+                    // Explicitly enter first to ensure the subsequent moveTo triggers a Move event
+                    // rather than just an Enter event.
+                    enter(startPosition)
+                    moveTo(targetPosition)
+                }
+            composeTestRule.waitForIdle()
+
+            verify(mockViewModel).updateBitmapPointerPosition(targetPosition, InputMode.POINTER)
+        }
+
+        @Test
+        fun touchscreenReticle_touchInput_doesNotUpdateCursorVisibility() {
+            // Verify that Touch inputs (which are not InputMode.POINTER) do not trigger
+            // cursor visibility updates in the pointerInput block.
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performTouchInput {
+                    down(Offset(200f, 200f))
+                    moveBy(Offset(10f, 10f))
+                    up()
+                }
+            composeTestRule.waitForIdle()
+
+            // updateHasCursor is called by Enter/Exit events in the same block as the getInputMode
+            // check. If the check works (or if Touch doesn't trigger Enter/Exit), this should
+            // never be called.
+            verify(mockViewModel, org.mockito.kotlin.never())
+                .updateHasCursor(org.mockito.kotlin.any())
+        }
     }
 
     @RunWith(Parameterized::class)
