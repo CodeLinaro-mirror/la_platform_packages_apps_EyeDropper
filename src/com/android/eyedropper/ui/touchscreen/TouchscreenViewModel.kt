@@ -18,6 +18,7 @@ package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.view.Display
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.SavedStateHandle
@@ -46,12 +47,13 @@ import kotlinx.coroutines.flow.update
  */
 @HiltViewModel
 class TouchscreenViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
 ) : BaseEyeDropperViewModel(savedStateHandle) {
     private var _uiState = MutableStateFlow(TouchscreenReticleState())
     val uiState = _uiState.asStateFlow()
 
     private var reticleDimensions: ReticleDimensions? = null
+    private var isCursorOnDisplay: (() -> Boolean)? = null
 
     private var currentInputMode: InputMode? = null
 
@@ -63,8 +65,10 @@ class TouchscreenViewModel @Inject constructor(
         cursorPosition: Offset?, // If null, then this display doesn't have the cursor
         initialInputMode: InputMode,
         onColorSelected: (Int) -> Unit,
-        onSelectionCanceled: () -> Unit
+        onSelectionCanceled: () -> Unit,
+        isCursorOnDisplay: () -> Boolean,
     ) {
+        this.isCursorOnDisplay = isCursorOnDisplay
         val isFirstInititialization = !isInitialized.value // store b/c super.init will set -> true
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
         // If first init, initialize reticle to center. Else super.init wouldve restored already
@@ -150,7 +154,13 @@ class TouchscreenViewModel @Inject constructor(
 
     fun updateHasCursor(hasCursor: Boolean, inputMode: InputMode) {
         updateInputMode(inputMode)
-        val shouldShow = if (inputMode == InputMode.POINTER) hasCursor else true
+        var shouldShow = if (inputMode == InputMode.POINTER) hasCursor else true
+
+        if (inputMode == InputMode.POINTER && !shouldShow) {
+            if (isCursorOnDisplay?.invoke() == true) {
+                shouldShow = true
+            }
+        }
         _uiState.update { it.copy(showReticle = shouldShow) }
     }
 
