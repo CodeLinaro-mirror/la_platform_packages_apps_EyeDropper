@@ -103,6 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
@@ -166,6 +167,7 @@ fun TouchscreenReticle(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val view = LocalView.current
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val bitmapPointerPosition by viewModel.bitmapPointerPosition.collectAsStateWithLifecycle()
@@ -205,7 +207,8 @@ fun TouchscreenReticle(
     val focusRequester: FocusRequester = remember { FocusRequester() }
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px).toFloat()
 
-    val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
+    val androidTransparentIcon = remember { getSystemIcon(context, TYPE_NULL) }
+    val transparentCursor = remember { PointerIcon(androidTransparentIcon) }
 
     val shadowPaint = remember(drawProps) {
         Paint().asFrameworkPaint().apply {
@@ -284,6 +287,11 @@ fun TouchscreenReticle(
                                             newPos,
                                             inputMode
                                         )
+                                        // Force icon update in case 'Enter' was skipped during
+                                        // input switch
+                                        if (view.pointerIcon != androidTransparentIcon) {
+                                            view.pointerIcon = androidTransparentIcon
+                                        }
                                     }
                                 }
 

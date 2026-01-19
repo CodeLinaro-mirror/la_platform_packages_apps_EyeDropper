@@ -17,6 +17,8 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
+import android.view.PointerIcon
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -406,6 +409,29 @@ class TouchscreenReticleTest {
             // updateHasCursor is called by Enter/Exit events in the same block as the getInputMode
             // check. Touch down triggers an Enter event with SOURCE_TOUCHSCREEN.
             verify(mockViewModel).updateHasCursor(true, InputMode.TOUCHSCREEN)
+        }
+
+        @Test
+        fun touchscreenReticle_pointerMove_setsTransparentIcon() {
+            var capturedView: View? = null
+            composeTestRule.setContent {
+                capturedView = LocalView.current
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            // Trigger mouse move
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performMouseInput {
+                    enter(Offset(100f, 100f))
+                    moveTo(Offset(200f, 200f))
+                }
+            composeTestRule.waitForIdle()
+
+            val expectedIcon = PointerIcon.getSystemIcon(
+                capturedView!!.context, PointerIcon.TYPE_NULL
+            )
+            assertThat(capturedView!!.pointerIcon).isEqualTo(expectedIcon)
         }
     }
 
