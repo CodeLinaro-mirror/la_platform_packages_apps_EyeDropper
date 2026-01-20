@@ -84,10 +84,14 @@ class WindowHelper @Inject constructor(
             val bounds = metrics.bounds
             val navBarInset = metrics.windowInsets.getInsets(
                 WindowInsets.Type.navigationBars()
-            ).bottom
+            )
 
-            val touchableRegion =
-                Region(0, 0, bounds.width(), bounds.height() - navBarInset)
+            val touchableRegion = Region(
+                navBarInset.left,
+                navBarInset.top,
+                bounds.width() - navBarInset.right,
+                bounds.height() - navBarInset.bottom
+            )
             checkNotNull(v.rootSurfaceControl).setTouchableRegion(touchableRegion)
         }
 
