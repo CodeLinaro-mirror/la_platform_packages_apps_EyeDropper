@@ -20,6 +20,7 @@ import android.graphics.Bitmap
 import android.view.PointerIcon
 import android.view.View
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,6 +44,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
@@ -432,6 +435,44 @@ class TouchscreenReticleTest {
                 capturedView!!.context, PointerIcon.TYPE_NULL
             )
             assertThat(capturedView!!.pointerIcon).isEqualTo(expectedIcon)
+        }
+
+        @Test
+        fun touchscreenReticle_controls_heightGrowsWithFontScale() {
+            val hoveredColor = 0x00FF00
+            val colorHex = "#%06X".format(hoveredColor)
+            val expandedFontScale = 4f
+
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = true, hoveredColor = hoveredColor)
+
+            val fontScale = mutableStateOf(1f)
+
+            composeTestRule.setContent {
+                val currentDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = currentDensity.density,
+                        fontScale = fontScale.value
+                    )
+                ) {
+                    TouchscreenReticle(viewModel = mockViewModel)
+                }
+            }
+
+            // Measure height with normal font scale
+            val normalBounds = composeTestRule.onNodeWithText(colorHex).getUnclippedBoundsInRoot()
+            val normalHeight = normalBounds.bottom - normalBounds.top
+
+            // Increase font scale
+            fontScale.value = expandedFontScale // Make it large to ensure it exceeds min height
+            composeTestRule.waitForIdle()
+
+            // Measure height with large font scale
+            val largeBounds = composeTestRule.onNodeWithText(colorHex).getUnclippedBoundsInRoot()
+            val largeHeight = largeBounds.bottom - largeBounds.top
+
+            assertThat(largeHeight.value).isGreaterThan(normalHeight.value)
         }
     }
 

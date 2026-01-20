@@ -38,7 +38,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -113,6 +115,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.roundToIntSize
 import androidx.compose.ui.unit.sp
@@ -594,22 +597,22 @@ private fun Controls(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.height(dimensionResource(R.dimen.controls_height)),
+        modifier = modifier,
         shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
     ) {
         Row(
-            modifier = Modifier.fillMaxHeight(),
+            modifier = Modifier
+                .heightIn(min = dimensionResource(R.dimen.controls_height))
+                .padding(vertical = dimensionResource(R.dimen.controls_padding)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
             Text(
                 text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
-                modifier = Modifier
-                    .width(dimensionResource(R.dimen.controls_text_width))
-                    .height(dimensionResource(R.dimen.controls_text_height)),
+                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.controls_padding)),
                 style = TextStyle(
                     fontSize = dimensionResource(R.dimen.static_title_small_size).value.sp,
                     lineHeight = dimensionResource(R.dimen.static_title_small_line_height).value.sp,
