@@ -582,8 +582,34 @@ fun calculateControlsOffset(
                 dimensions.controlPanelVerticalOffsetPx
     }
 
+    val centeredX = reticleInnerCircleCenter.x - controlsSize.width / 2
+    val halfBgWidth = dimensions.reticleBackgroundWidthPx / 2
+
+    val xPos = when (reticleDirection) {
+        ReticleDirection.TOP_LEFT, ReticleDirection.BOTTOM_LEFT -> {
+            // Near Right Edge: Align right edges if centered extends too far right
+            val maxRight = reticleInnerCircleCenter.x + halfBgWidth
+            val currentRight = centeredX + controlsSize.width
+            if (currentRight > maxRight) {
+                maxRight - controlsSize.width
+            } else {
+                centeredX
+            }
+        }
+        ReticleDirection.TOP_RIGHT, ReticleDirection.BOTTOM_RIGHT -> {
+            // Near Left Edge: Align left edges if centered extends too far left
+            val minLeft = reticleInnerCircleCenter.x - halfBgWidth
+            if (centeredX < minLeft) {
+                minLeft
+            } else {
+                centeredX
+            }
+        }
+        else -> centeredX
+    }
+
     return IntOffset(
-        x = (reticleInnerCircleCenter.x - controlsSize.width / 2).roundToInt(),
+        x = xPos.roundToInt(),
         y = yPos.roundToInt()
     )
 }
