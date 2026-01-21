@@ -648,12 +648,6 @@ private fun Controls(
             )
             AnimatedVisibility(
                 visible = showButtons,
-                modifier = Modifier.clip(
-                    RoundedCornerShape(
-                        topStart = dimensionResource(R.dimen.controls_corner_radius),
-                        bottomStart = dimensionResource(R.dimen.controls_corner_radius)
-                    )
-                )
             ) {
                 ControlButtons(onApply, onCancel)
             }
@@ -667,7 +661,9 @@ private fun ControlButtons(
     onApply: () -> Unit,
     onCancel: () -> Unit
 ) {
-    Row {
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
         FilledIconButton(
             onClick = onCancel,
