@@ -639,12 +639,9 @@ private fun Controls(
             Text(
                 text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
                 modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.controls_padding)),
-                style = TextStyle(
-                    fontSize = dimensionResource(R.dimen.static_title_small_size).value.sp,
-                    lineHeight = dimensionResource(R.dimen.static_title_small_line_height).value.sp,
+                style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight(700),
-                )
+                ),
             )
             AnimatedVisibility(
                 visible = showButtons,

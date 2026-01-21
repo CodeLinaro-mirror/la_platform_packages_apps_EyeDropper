@@ -46,9 +46,6 @@
     <dimen name="controls_padding">4dp</dimen>
     <dimen name="controls_icon_button_size">32dp</dimen>
 
-    <dimen name="static_title_small_size">14sp</dimen>
-    <dimen name="static_title_small_line_height">20sp</dimen>
-
     <dimen name="icon_button_size">32dp</dimen>
     <dimen name="icon_size">24dp</dimen>
 
