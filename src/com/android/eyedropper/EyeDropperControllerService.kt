@@ -284,13 +284,19 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             val windowManager = displayComponent.windowManager
             val viewModel = displayComponent.touchscreenViewModel
 
+            val isCursorOnDisplay = {
+                val cursorInfo = inputHelper.getCursorPosition(setOf(displayId))
+                cursorInfo?.first == displayId
+            }
+
             val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
             viewModel.initialize(
                 screenshotBitmap,
                 cursorPosition,
                 initialInputMode,
                 onColorSelected,
-                onSelectionCanceled
+                onSelectionCanceled,
+                isCursorOnDisplay
             )
 
             try {

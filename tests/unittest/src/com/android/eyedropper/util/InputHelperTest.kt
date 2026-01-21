@@ -219,6 +219,49 @@ class InputHelperTest {
         }
     }
 
+    @Test
+    fun getInputModeFromSource_mouse_returnsPointer() {
+        val source = InputDevice.SOURCE_MOUSE
+        assertThat(getInputModeFromSource(source)).isEqualTo(InputMode.POINTER)
+    }
+
+    @Test
+    fun getInputModeFromSource_touchpad_returnsPointer() {
+        val source = InputDevice.SOURCE_TOUCHPAD
+        assertThat(getInputModeFromSource(source)).isEqualTo(InputMode.POINTER)
+    }
+
+    @Test
+    fun getInputModeFromSource_keyboard_returnsKeyboard() {
+        val source = InputDevice.SOURCE_KEYBOARD
+        assertThat(getInputModeFromSource(source)).isEqualTo(InputMode.KEYBOARD)
+    }
+
+    @Test
+    fun getInputModeFromSource_touchscreen_returnsTouchscreen() {
+        val source = InputDevice.SOURCE_TOUCHSCREEN
+        assertThat(getInputModeFromSource(source)).isEqualTo(InputMode.TOUCHSCREEN)
+    }
+
+    @Test
+    fun getInputModeFromSource_unknown_returnsNull() {
+        val source = InputDevice.SOURCE_UNKNOWN
+        assertThat(getInputModeFromSource(source)).isNull()
+    }
+
+    @Test
+    fun getInputMode_eventWithMouseSource_returnsPointer() {
+        val event = mock<android.view.MotionEvent> {
+            on { source } doReturn InputDevice.SOURCE_MOUSE
+        }
+        assertThat(getInputMode(event)).isEqualTo(InputMode.POINTER)
+    }
+
+    @Test
+    fun getInputMode_nullEvent_returnsNull() {
+        assertThat(getInputMode(null)).isNull()
+    }
+
     companion object {
         private const val MOUSE1_ID = 1
         private const val KEYBOARD1_ID = 2
