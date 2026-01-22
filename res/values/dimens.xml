@@ -50,6 +50,6 @@
     <dimen name="icon_size">24dp</dimen>
 
     <dimen name="focus_ring_stroke_width">3dp</dimen>
-    <dimen name="focus_ring_inset">3dp</dimen>
+    <dimen name="focus_ring_inset">2dp</dimen>
 
 </resources>

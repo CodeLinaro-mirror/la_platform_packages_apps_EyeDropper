@@ -1004,17 +1004,19 @@ fun getReticleInnerCircleCenter(
 }
 
 private fun Modifier.focusRing(color: Color) = composed {
-    val strokeWidth = dimensionResource(R.dimen.focus_ring_stroke_width).value
-    val inset = dimensionResource(R.dimen.focus_ring_inset).value
     var isFocused by remember { mutableStateOf(false) }
+    val res = LocalContext.current.resources
+
+    val strokeWidthPx = res.getDimension(R.dimen.focus_ring_stroke_width)
+    val insetPx = res.getDimension(R.dimen.focus_ring_inset)
+    val buttonRadiusPx = res.getDimension(R.dimen.controls_icon_button_size) / 2f
+
     this
         .onFocusChanged { isFocused = it.isFocused }
         .drawWithContent {
             drawContent()
             if (isFocused) {
-                val strokeWidthPx = strokeWidth * density
-                val insetPx = inset * density
-                val radius = (size.minDimension / 2) - insetPx - (strokeWidthPx / 2)
+                val radius = buttonRadiusPx + insetPx + strokeWidthPx / 2f
                 drawCircle(
                     color = color,
                     radius = radius,
