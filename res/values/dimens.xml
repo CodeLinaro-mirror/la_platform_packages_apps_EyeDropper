@@ -42,9 +42,10 @@
     <dimen name="controls_corner_radius">100dp</dimen>
     <dimen name="controls_shadow_elevation">8dp</dimen>
     <dimen name="controls_spacer_width_small">8dp</dimen>
-    <dimen name="controls_spacer_width_large">16dp</dimen>
-    <dimen name="controls_padding">4dp</dimen>
-    <dimen name="controls_icon_button_size">32dp</dimen>
+    <dimen name="controls_padding_large">16dp</dimen>
+    <dimen name="controls_padding_small">4dp</dimen>
+    <dimen name="controls_icon_button_size">40dp</dimen>
+    <dimen name="controls_icon_size">20dp</dimen>
 
     <dimen name="icon_button_size">32dp</dimen>
     <dimen name="icon_size">24dp</dimen>
