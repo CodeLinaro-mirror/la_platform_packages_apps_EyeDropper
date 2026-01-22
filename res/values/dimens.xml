@@ -41,19 +41,15 @@
     <dimen name="controls_height">48dp</dimen>
     <dimen name="controls_corner_radius">100dp</dimen>
     <dimen name="controls_shadow_elevation">8dp</dimen>
-    <dimen name="controls_text_width">62dp</dimen>
-    <dimen name="controls_text_height">20dp</dimen>
     <dimen name="controls_spacer_width_small">8dp</dimen>
     <dimen name="controls_spacer_width_large">16dp</dimen>
+    <dimen name="controls_padding">4dp</dimen>
     <dimen name="controls_icon_button_size">32dp</dimen>
-
-    <dimen name="static_title_small_size">14sp</dimen>
-    <dimen name="static_title_small_line_height">20sp</dimen>
 
     <dimen name="icon_button_size">32dp</dimen>
     <dimen name="icon_size">24dp</dimen>
 
-    <dimen name="focus_ring_stroke_width">4dp</dimen>
-    <dimen name="focus_ring_inset">2dp</dimen>
+    <dimen name="focus_ring_stroke_width">3dp</dimen>
+    <dimen name="focus_ring_inset">3dp</dimen>
 
 </resources>
