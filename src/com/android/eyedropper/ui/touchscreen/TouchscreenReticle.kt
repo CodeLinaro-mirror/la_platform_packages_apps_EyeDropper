@@ -103,6 +103,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
@@ -127,6 +128,7 @@ import com.android.eyedropper.ui.utils.getArrowPositionAroundCenter
 import com.android.eyedropper.ui.utils.getHandleCenterOffset
 import com.android.eyedropper.ui.utils.getReticleDrawProps
 import com.android.eyedropper.util.InputMode
+import com.android.eyedropper.util.getInputMode
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -165,6 +167,7 @@ fun TouchscreenReticle(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val view = LocalView.current
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val bitmapPointerPosition by viewModel.bitmapPointerPosition.collectAsStateWithLifecycle()
@@ -204,7 +207,8 @@ fun TouchscreenReticle(
     val focusRequester: FocusRequester = remember { FocusRequester() }
     val keyMoveAmountPx = integerResource(R.integer.key_move_amount_px).toFloat()
 
-    val transparentCursor = remember { PointerIcon(getSystemIcon(context, TYPE_NULL)) }
+    val androidTransparentIcon = remember { getSystemIcon(context, TYPE_NULL) }
+    val transparentCursor = remember { PointerIcon(androidTransparentIcon) }
 
     val shadowPaint = remember(drawProps) {
         Paint().asFrameworkPaint().apply {
@@ -272,24 +276,35 @@ fun TouchscreenReticle(
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.first()
+                            val inputMode = getInputMode(event.motionEvent) ?: continue
+
                             val newPos = change.position
                             when (event.type) {
                                 PointerEventType.Move -> {
-                                    if (!change.pressed) {
+                                    if (inputMode == InputMode.POINTER && !change.pressed) {
                                         focusRequester.requestFocus()
                                         viewModel.updateBitmapPointerPosition(
                                             newPos,
-                                            InputMode.POINTER
+                                            inputMode
                                         )
+                                        // Force icon update in case 'Enter' was skipped during
+                                        // input switch
+                                        if (view.pointerIcon != androidTransparentIcon) {
+                                            view.pointerIcon = androidTransparentIcon
+                                        }
                                     }
                                 }
 
                                 PointerEventType.Enter -> {
-                                    viewModel.updateHasCursor(true)
+                                    viewModel.updateHasCursor(true, inputMode)
                                 }
 
                                 PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false)
+                                    viewModel.updateHasCursor(false, inputMode)
+                                }
+
+                                PointerEventType.Press -> {
+                                    viewModel.updateHasCursor(true, inputMode)
                                 }
                             }
                         }
@@ -317,7 +332,7 @@ fun TouchscreenReticle(
                                     handled = true
                                 }
 
-                                Key.Escape -> {
+                                Key.Escape, Key.Back -> {
                                     viewModel.sendAbortResult?.invoke()
                                     handled = true
                                 }

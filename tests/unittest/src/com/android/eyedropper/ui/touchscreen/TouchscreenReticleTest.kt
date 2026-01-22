@@ -17,6 +17,8 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
+import android.view.PointerIcon
+import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -140,6 +143,18 @@ class TouchscreenReticleTest {
         }
 
         @Test
+        fun touchscreenReticle_onBack_aborts() {
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.Back) }
+
+            verify(mockViewModel.sendAbortResult)?.invoke()
+        }
+
+        @Test
         fun touchscreenReticle_controlBar_selectClicked() {
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
@@ -230,14 +245,14 @@ class TouchscreenReticleTest {
                     enter(Offset(100f, 100f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(true)
+            verify(mockViewModel).updateHasCursor(true, InputMode.POINTER)
 
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performMouseInput {
                     exit(Offset(100f, 100f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(false)
+            verify(mockViewModel).updateHasCursor(false, InputMode.POINTER)
         }
 
         @Test
@@ -348,6 +363,75 @@ class TouchscreenReticleTest {
                 .getUnclippedBoundsInRoot()
 
             assertThat(applyBounds.left).isGreaterThan(cancelBounds.right)
+        }
+
+        @Test
+        fun touchscreenReticle_mouseHover_updatesPosition() {
+            // Set inputMode to POINTER to ensure updateBitmapPointerPosition is relevant
+            uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
+
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            val startPosition = Offset(100f, 100f)
+            val targetPosition = Offset(200f, 200f)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performMouseInput {
+                    // Explicitly enter first to ensure the subsequent moveTo triggers a Move event
+                    // rather than just an Enter event.
+                    enter(startPosition)
+                    moveTo(targetPosition)
+                }
+            composeTestRule.waitForIdle()
+
+            verify(mockViewModel).updateBitmapPointerPosition(targetPosition, InputMode.POINTER)
+        }
+
+        @Test
+        fun touchscreenReticle_touchInput_updatesCursorVisibility() {
+            // Verify that Touch inputs (which are not InputMode.POINTER) do trigger
+            // cursor visibility updates in the pointerInput block.
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performTouchInput {
+                    down(Offset(200f, 200f))
+                    moveBy(Offset(10f, 10f))
+                    up()
+                }
+            composeTestRule.waitForIdle()
+
+            // updateHasCursor is called by Enter/Exit events in the same block as the getInputMode
+            // check. Touch down triggers an Enter event with SOURCE_TOUCHSCREEN.
+            verify(mockViewModel).updateHasCursor(true, InputMode.TOUCHSCREEN)
+        }
+
+        @Test
+        fun touchscreenReticle_pointerMove_setsTransparentIcon() {
+            var capturedView: View? = null
+            composeTestRule.setContent {
+                capturedView = LocalView.current
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            // Trigger mouse move
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performMouseInput {
+                    enter(Offset(100f, 100f))
+                    moveTo(Offset(200f, 200f))
+                }
+            composeTestRule.waitForIdle()
+
+            val expectedIcon = PointerIcon.getSystemIcon(
+                capturedView!!.context, PointerIcon.TYPE_NULL
+            )
+            assertThat(capturedView!!.pointerIcon).isEqualTo(expectedIcon)
         }
     }
 

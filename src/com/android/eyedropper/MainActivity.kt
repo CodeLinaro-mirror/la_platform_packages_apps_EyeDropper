@@ -84,6 +84,11 @@ class MainActivity : Hilt_MainActivity() {
     override fun onStop() {
         Log.d(TAG, "onStop called")
         super.onStop()
+
+        // We decide to disconnect from the service here, so it doesn't make sense for us to remain
+        // even if we're here because this activity enters the background.
+        finish()
+
         val connection = checkNotNull(serviceConnection)
         if (!connection.isBound) return
         try {

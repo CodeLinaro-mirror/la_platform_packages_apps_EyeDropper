@@ -51,6 +51,12 @@ import org.mockito.kotlin.whenever
 
 private const val TAG = "MainActivityTest"
 
+/**
+ * Tests for [MainActivity].
+ *
+ * <p>Build/Install/Run:
+ * atest EyeDropperUnitTests:com.android.eyedropper.MainActivityTest
+ */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
@@ -141,6 +147,27 @@ class MainActivityTest {
             onIdle()
 
             assertThat(connectionInstance?.isBound).isFalse()
+        }
+    }
+
+    @Test
+    fun desktopMode_onStop_finishItself() {
+        whenever(mockInputHelper.isDesktopMode()) doReturn true
+
+        launchActivityScenario().use { scenario ->
+            scenario.onActivity { activity -> activity.onWindowFocusChanged(true) }
+            onIdle()
+
+            var connectionInstance: EyeDropperServiceConnection? = null
+            scenario.onActivity { activity -> connectionInstance = activity.getServiceConnection() }
+            onIdle()
+            assertThat(connectionInstance?.isBound).isTrue()
+
+            // Move to a state that triggers onStop (e.g., CREATED)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            onIdle()
+
+            assertThat(scenario.state).isEqualTo(Lifecycle.State.DESTROYED)
         }
     }
 }

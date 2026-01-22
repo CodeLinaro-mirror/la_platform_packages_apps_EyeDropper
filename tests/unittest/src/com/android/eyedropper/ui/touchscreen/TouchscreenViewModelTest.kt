@@ -49,7 +49,13 @@ class TouchscreenViewModelTest {
         fun setUp() {
             viewModel = TouchscreenViewModel(SavedStateHandle())
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, null, InputMode.TOUCHSCREEN, mock(), mock())
+            viewModel.initialize(
+                bitmap,
+                null,
+                InputMode.TOUCHSCREEN,
+                mock(),
+                mock()
+            ) { false }
             viewModel.setReticleDimensions(TestData.reticleDimensions)
         }
 
@@ -102,7 +108,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             viewModel.updateHoveredColor(5f, 5f)
 
@@ -118,7 +124,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             // These coordinates are out of bounds
             viewModel.updateHoveredColor(15f, 15f)
@@ -137,7 +143,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
             // Given the pointer is moved to a corner BEFORE dimensions are set
             viewModel.updateBitmapPointerPosition(Offset(100f, 100f), InputMode.TOUCHSCREEN)
 
@@ -187,7 +193,7 @@ class TouchscreenViewModelTest {
                 InputMode.POINTER,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { true }
 
             Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
             Truth.assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(cursorPosition)
@@ -203,7 +209,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
             // Should default to center
@@ -220,7 +226,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             val newPos = Offset(10f, 10f)
             viewModel.updateBitmapPointerPosition(newPos, InputMode.TOUCHSCREEN)
@@ -231,7 +237,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             Truth.assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(newPos)
         }
@@ -245,7 +251,7 @@ class TouchscreenViewModelTest {
                 InputMode.POINTER,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { true }
 
             Truth.assertThat(viewModel.uiState.value.showControls).isFalse()
             Truth.assertThat(viewModel.uiState.value.reticleStyle).isEqualTo(ReticleStyle.Icon)
@@ -260,7 +266,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             viewModel.updateInputMode(InputMode.KEYBOARD)
 
@@ -277,7 +283,7 @@ class TouchscreenViewModelTest {
                 InputMode.POINTER,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             viewModel.updateInputMode(InputMode.TOUCHSCREEN)
 
@@ -294,7 +300,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             viewModel.updateDragging(true)
             Truth.assertThat(viewModel.uiState.value.showControls).isFalse()
@@ -312,7 +318,7 @@ class TouchscreenViewModelTest {
                 InputMode.KEYBOARD,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             Truth.assertThat(viewModel.uiState.value.showControls).isTrue()
 
@@ -326,15 +332,37 @@ class TouchscreenViewModelTest {
             viewModel.initialize(
                 bitmap,
                 Offset(50f, 50f),
+                InputMode.TOUCHSCREEN, // Start with TOUCHSCREEN to verify transition
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            ) { false }
+
+            viewModel.updateHasCursor(false, InputMode.POINTER)
+            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.POINTER)
+
+            viewModel.updateHasCursor(true, InputMode.POINTER)
+            Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.POINTER)
+        }
+
+        @Test
+        fun updateHasCursor_pointerMode_cursorOnDisplay_showsReticle() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                Offset(50f, 50f),
                 InputMode.POINTER,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { true }
 
-            viewModel.updateHasCursor(false)
-            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+            // Verify initial state
+            Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
 
-            viewModel.updateHasCursor(true)
+            // Update hasCursor to false, but since isCursorOnDisplay is true,
+            //it should still show reticle
+            viewModel.updateHasCursor(false, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
         }
 
@@ -347,10 +375,11 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.TOUCHSCREEN)
             Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.TOUCHSCREEN)
         }
 
         @Test
@@ -366,7 +395,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
             viewModel.setReticleDimensions(TestData.reticleDimensions)
 
             val newPos = Offset(x.toFloat(), y.toFloat())
@@ -390,7 +419,7 @@ class TouchscreenViewModelTest {
                 InputMode.TOUCHSCREEN,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
             viewModel.setReticleDimensions(TestData.reticleDimensions)
 
             // Calculate the height of the reticle itself
@@ -430,10 +459,10 @@ class TouchscreenViewModelTest {
                 InputMode.POINTER,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             // Simulate cursor exit
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
 
             // Switch to touchscreen
@@ -452,10 +481,10 @@ class TouchscreenViewModelTest {
                 InputMode.POINTER,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
-            )
+            ) { false }
 
             // Simulate cursor exit (simulating a move to another screen)
-            viewModel.updateHasCursor(false)
+            viewModel.updateHasCursor(false, InputMode.POINTER)
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
 
             viewModel.updateInputMode(InputMode.POINTER)
@@ -464,5 +493,7 @@ class TouchscreenViewModelTest {
             // and haven't received an Enter event.
             Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
         }
+
+
     }
 }
