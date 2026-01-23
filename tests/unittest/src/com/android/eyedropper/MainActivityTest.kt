@@ -16,8 +16,6 @@
 
 package com.android.eyedropper
 
-import android.app.Activity
-import android.app.Instrumentation.ActivityResult
 import android.content.Intent
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
@@ -28,11 +26,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onIdle
 import androidx.test.espresso.intent.Intents
-import androidx.test.espresso.intent.VerificationModes.times
-import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.android.eyedropper.desktop.DesktopServiceConnection
-import com.android.eyedropper.touchscreen.TouchscreenControllerActivity
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.ScreenCaptureHelper
 import com.google.common.truth.Truth.assertThat
@@ -59,7 +53,7 @@ private const val TAG = "MainActivityTest"
 
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
-class MainActivityInstrumentationTest {
+class MainActivityTest {
 
     @get:Rule(order = 0) val hiltRule = HiltAndroidRule(this)
 
@@ -81,7 +75,7 @@ class MainActivityInstrumentationTest {
             val defaultDisplayId = displayManager.displays.firstOrNull()?.displayId ?: 0
             whenever(mockInputHelper.getInputDeviceIds()) doReturn intArrayOf(defaultDisplayId)
             whenever(mockInputHelper.getCursorPosition(any())) doReturn
-                Pair(defaultDisplayId, Offset(10f, 10f))
+                    Pair(defaultDisplayId, Offset(10f, 10f))
         }
     }
 
@@ -93,49 +87,6 @@ class MainActivityInstrumentationTest {
     private fun launchActivityScenario(): ActivityScenario<MainActivity> {
         val intent = Intent(ApplicationProvider.getApplicationContext(), MainActivity::class.java)
         return ActivityScenario.launchActivityForResult<MainActivity>(intent)
-    }
-
-    @Test
-    fun touchscreenMode_launchesTouchscreenActivity() {
-        whenever(mockInputHelper.isDesktopMode()) doReturn false
-
-        launchActivityScenario().use { scenario ->
-            onIdle()
-            Intents.intended(hasComponent(TouchscreenControllerActivity::class.java.name))
-        }
-    }
-
-    @Test
-    fun touchscreenMode_resultOk_finishesWithResultOk() {
-        whenever(mockInputHelper.isDesktopMode()) doReturn false
-        val color = 0xFF123456.toInt()
-        val resultData = Intent().putExtra(Intent.EXTRA_COLOR, color)
-        val activityResult = ActivityResult(Activity.RESULT_OK, resultData)
-
-        Intents.intending(hasComponent(TouchscreenControllerActivity::class.java.name))
-            .respondWith(activityResult)
-
-        launchActivityScenario().use { scenario ->
-            onIdle()
-
-            assertThat(scenario.result.resultCode).isEqualTo(Activity.RESULT_OK)
-            val resultIntent = scenario.result.resultData
-            assertThat(resultIntent.getIntExtra(Intent.EXTRA_COLOR, -1)).isEqualTo(color)
-        }
-    }
-
-    @Test
-    fun touchscreenMode_resultCanceled_finishesWithResultCanceled() {
-        whenever(mockInputHelper.isDesktopMode()) doReturn false
-        val activityResult = ActivityResult(Activity.RESULT_CANCELED, null)
-
-        Intents.intending(hasComponent(TouchscreenControllerActivity::class.java.name))
-            .respondWith(activityResult)
-
-        launchActivityScenario().use { scenario ->
-            onIdle()
-            assertThat(scenario.result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
-        }
     }
 
     @Test
@@ -164,7 +115,7 @@ class MainActivityInstrumentationTest {
             }
 
             scenario.onActivity { activity ->
-                val connection = activity.getDesktopConnection()
+                val connection = activity.getServiceConnection()
                 assertThat(connection).isNotNull()
                 onIdle()
                 assertThat(connection?.isBound).isTrue()
@@ -180,8 +131,8 @@ class MainActivityInstrumentationTest {
             scenario.onActivity { activity -> activity.onWindowFocusChanged(true) }
             onIdle()
 
-            var connectionInstance: DesktopServiceConnection? = null
-            scenario.onActivity { activity -> connectionInstance = activity.getDesktopConnection() }
+            var connectionInstance: EyeDropperServiceConnection? = null
+            scenario.onActivity { activity -> connectionInstance = activity.getServiceConnection() }
             onIdle()
             assertThat(connectionInstance?.isBound).isTrue()
 
@@ -195,13 +146,13 @@ class MainActivityInstrumentationTest {
 }
 
 // Extension function to access the private field for testing purposes.
-private fun MainActivity.getDesktopConnection(): DesktopServiceConnection? {
+private fun MainActivity.getServiceConnection(): EyeDropperServiceConnection? {
     return try {
-        val field = MainActivity::class.java.getDeclaredField("desktopConnection")
+        val field = MainActivity::class.java.getDeclaredField("serviceConnection")
         field.isAccessible = true
-        field.get(this) as? DesktopServiceConnection
+        field.get(this) as? EyeDropperServiceConnection
     } catch (e: Exception) {
-        Log.e(TAG, "Error accessing desktopConnection field", e)
+        Log.e(TAG, "Error accessing serviceConnection field", e)
         null
     }
 }

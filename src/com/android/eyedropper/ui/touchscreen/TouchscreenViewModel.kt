@@ -19,8 +19,12 @@ package com.android.eyedropper.ui.touchscreen
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.SavedStateHandle
 import com.android.eyedropper.ui.BaseEyeDropperViewModel
+import com.android.eyedropper.ui.utils.ReticleDimensions
+import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -34,23 +38,33 @@ import kotlinx.coroutines.flow.update
  * (1) In contrast to desktop UI, the touchscreen UI reticle dynamically displays the color it
  *     currently hovers over. Thus we persist color at [bitmapPointerPosition] as state
  * (2) In contrast to desktop UI, the touchscreen UI reticle has different states depending on if
- *     it's being dragged (show/hide arrows, show/hide color). Thus we persist if it's being dragged.
+ *     it's being dragged (show/hide arrows, show/hide color). Thus we persist if it's being
+ *     dragged.
  *
  * On initialization, we initialize the reticle to the center.
  */
 @HiltViewModel
 class TouchscreenViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle
-) : BaseEyeDropperViewModel(savedStateHandle)
-{
+) : BaseEyeDropperViewModel(savedStateHandle) {
     private var _uiState = MutableStateFlow(TouchscreenReticleState())
     val uiState = _uiState.asStateFlow()
+
+    private var reticleDimensions: ReticleDimensions? = null
+
+    /**
+     * The display with the cursor will display its reticle. Correctness is guaranteed by the fact
+     * that there can only be one pointer.
+     */
+    private var _hasCursor = MutableStateFlow(false)
+    val hasCursor = _hasCursor.asStateFlow()
 
     /**
      * Set initial reticle ring color.
      */
-    override fun initialize(
+    fun initialize(
         bitmap: Bitmap,
+        cursorPosition: Offset?, // If null, then this display doesn't have the cursor
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit
     ) {
@@ -58,16 +72,17 @@ class TouchscreenViewModel @Inject constructor(
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
         // If first init, initialize reticle to center. Else super.init wouldve restored already
         if (isFirstInititialization && bitmapPointerPosition.value == Offset.Unspecified) {
-            val initialX = bitmap.width / 2f
-            val initialY = bitmap.height / 2f
-            updateBitmapPointerPosition(Offset(initialX, initialY))
-            updateHoveredColor(initialX, initialY)
+            val initialPosition = cursorPosition ?: Offset(bitmap.width / 2f, bitmap.height / 2f)
+            updateBitmapPointerPosition(initialPosition)
+            updateHoveredColor(initialPosition.x, initialPosition.y)
         }
+        updateHasCursor(cursorPosition != null)
     }
 
     override fun updateBitmapPointerPosition(newOffset: Offset) {
         super.updateBitmapPointerPosition(newOffset)
         updateHoveredColor(newOffset.x, newOffset.y)
+        updateReticleDirection(newOffset)
     }
 
     fun updateDragging(isDragging: Boolean) {
@@ -77,18 +92,63 @@ class TouchscreenViewModel @Inject constructor(
     fun updateHoveredColor(x: Float, y: Float) {
         val currBitmap = androidBitmap ?: return
         var colorInt = Color.WHITE
-        if (uiState.value.isDragging) {
-            if (x.roundToInt() in 0..<currBitmap.width &&
-                y.roundToInt() in 0..<currBitmap.height
-            ) {
-                colorInt = currBitmap.getPixel(x.roundToInt(), y.roundToInt())
-                _uiState.value.hoveredColor = colorInt
-            }
+        if (x.roundToInt() in 0..<currBitmap.width &&
+            y.roundToInt() in 0..<currBitmap.height
+        ) {
+            colorInt = currBitmap.getPixel(x.roundToInt(), y.roundToInt())
         }
         updateHoveredColor(colorInt)
     }
 
     fun updateHoveredColor(colorInt: Int) {
         _uiState.update { it.copy(hoveredColor = colorInt) }
+    }
+
+    fun setReticleDimensions(dimensions: ReticleDimensions) {
+        if (reticleDimensions == null) {
+            reticleDimensions = dimensions
+            // Update reticle direction immediately after dimensions are set, if pointer position
+            // exists
+            if (bitmapPointerPosition.value != Offset.Unspecified) {
+                updateReticleDirection(bitmapPointerPosition.value)
+            }
+        }
+    }
+
+    fun updateReticleDirection(handlePosition: Offset) {
+        val dimensions = reticleDimensions ?: return
+        val bitmap = androidBitmap ?: return
+
+        val referenceBounds = Rect(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat())
+
+        // Get representative reticle dimensions by checking bounds in primary directions.
+        // We pass Offset.Zero for position as we only care about the size (width/height).
+        val horizontalBounds =
+            getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.RIGHT)
+        val verticalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.TOP)
+
+        // Define trigger regions based on reticle dimensions. A region with the width/height of the
+        // reticle is created along the edges of the reference bounds.
+        val leftTrigger = referenceBounds.left + horizontalBounds.width
+        val rightTrigger = referenceBounds.right - horizontalBounds.width
+        val topTrigger = referenceBounds.top + verticalBounds.height
+
+        val isLeft = handlePosition.x < leftTrigger
+        val isRight = handlePosition.x > rightTrigger
+        val isTop = handlePosition.y < topTrigger
+
+        val newDirection = when {
+            isTop && isLeft -> ReticleDirection.BOTTOM_RIGHT
+            isTop && isRight -> ReticleDirection.BOTTOM_LEFT
+            isLeft -> ReticleDirection.TOP_RIGHT
+            isRight -> ReticleDirection.TOP_LEFT
+            isTop -> ReticleDirection.BOTTOM_LEFT
+            else -> ReticleDirection.TOP
+        }
+        _uiState.update { it.copy(reticleDirection = newDirection) }
+    }
+
+    fun updateHasCursor(hasCursor: Boolean) {
+        _hasCursor.value = hasCursor
     }
 }
