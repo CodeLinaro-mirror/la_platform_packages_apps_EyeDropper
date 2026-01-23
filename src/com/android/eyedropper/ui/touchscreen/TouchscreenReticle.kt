@@ -110,6 +110,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -141,12 +144,19 @@ import kotlin.math.sqrt
 object TouchscreenReticleTestTags {
     const val CANVAS = "canvas"
     const val ARROW_BUTTONS_OVERLAY = "arrowButtonsOverlay"
+    const val APPLY_BUTTON = "apply"
+    const val CANCEL_BUTTON = "cancel"
+    const val UP_BUTTON = "up"
+    const val DOWN_BUTTON = "down"
+    const val LEFT_BUTTON = "left"
+    const val RIGHT_BUTTON = "right"
 }
 
 private data class ArrowInfo(
     val direction: ReticleDirectionButton,
     val icon: ImageVector,
-    @param:StringRes val contentDescriptionRes: Int
+    @param:StringRes val contentDescriptionRes: Int,
+    val testTag: String
 )
 
 /**
@@ -458,22 +468,26 @@ private fun ArrowButtonsOverlay(
             ArrowInfo(
                 ReticleDirectionButton.UP,
                 Icons.Default.KeyboardArrowUp,
-                R.string.color_picker_move_up_button_text
+                R.string.color_picker_move_up_button_text,
+                TouchscreenReticleTestTags.UP_BUTTON
             ),
             ArrowInfo(
                 ReticleDirectionButton.DOWN,
                 Icons.Default.KeyboardArrowDown,
-                R.string.color_picker_move_down_button_text
+                R.string.color_picker_move_down_button_text,
+                TouchscreenReticleTestTags.DOWN_BUTTON
             ),
             ArrowInfo(
                 ReticleDirectionButton.LEFT,
                 Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                R.string.color_picker_move_left_button_text
+                R.string.color_picker_move_left_button_text,
+                TouchscreenReticleTestTags.LEFT_BUTTON
             ),
             ArrowInfo(
                 ReticleDirectionButton.RIGHT,
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                R.string.color_picker_move_right_button_text
+                R.string.color_picker_move_right_button_text,
+                TouchscreenReticleTestTags.RIGHT_BUTTON
             )
         )
 
@@ -506,6 +520,7 @@ private fun ArrowButton(
     Box(
         modifier = Modifier
             .size(iconButtonSize)
+            .testTag(arrowInfo.testTag)
             .offset {
                 val position = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                     arrowInfo.direction,
@@ -519,7 +534,8 @@ private fun ArrowButton(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 onClick = onTap,
-                onLongClick = onLongPress
+                onLongClick = onLongPress,
+                role = Role.Button
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -641,8 +657,11 @@ private fun Controls(
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val hexCode = "%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF)
+            val colorDescription = stringResource(R.string.color_picker_selected_color_description, hexCode)
             Text(
-                text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
+                text = "#$hexCode",
+                modifier = Modifier.semantics { contentDescription = colorDescription },
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                 ),
@@ -671,6 +690,7 @@ private fun ControlButtons(
             modifier = Modifier
                 .padding(dimensionResource(R.dimen.controls_padding_small))
                 .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .testTag(TouchscreenReticleTestTags.CANCEL_BUTTON)
                 .focusRing(MaterialTheme.colorScheme.primary)
         ) {
             Icon(
@@ -684,6 +704,7 @@ private fun ControlButtons(
             modifier = Modifier
                 .padding(dimensionResource(R.dimen.controls_padding_small))
                 .size(dimensionResource(R.dimen.controls_icon_button_size))
+                .testTag(TouchscreenReticleTestTags.APPLY_BUTTON)
                 .focusRing(MaterialTheme.colorScheme.primary)
         ) {
             Icon(
