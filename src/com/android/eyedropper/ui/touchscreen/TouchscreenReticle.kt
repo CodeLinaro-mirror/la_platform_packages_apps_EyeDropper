@@ -628,27 +628,31 @@ private fun Controls(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
     ) {
+        val padding = dimensionResource(R.dimen.controls_padding_small)
+        val paddingLarge = dimensionResource(R.dimen.controls_padding_large)
+        val paddingEnd = if (showButtons) padding else paddingLarge
         Row(
             modifier = Modifier
-                .heightIn(min = dimensionResource(R.dimen.controls_height))
-                .padding(vertical = dimensionResource(R.dimen.controls_padding)),
+                .padding(start = paddingLarge, end = paddingEnd, top = padding, bottom = padding)
+                .heightIn(min = dimensionResource(R.dimen.controls_height)),
+            horizontalArrangement = Arrangement.spacedBy(
+                dimensionResource(R.dimen.controls_spacer_width_small),
+                Alignment.CenterHorizontally
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
         ) {
-            Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
             Text(
                 text = "#%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF),
-                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.controls_padding)),
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                 ),
             )
+
             AnimatedVisibility(
                 visible = showButtons,
             ) {
                 ControlButtons(onApply, onCancel)
             }
-            Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
         }
     }
 }
@@ -659,32 +663,33 @@ private fun ControlButtons(
     onCancel: () -> Unit
 ) {
     Row(
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_large)))
         FilledIconButton(
             onClick = onCancel,
             modifier = Modifier
+                .padding(dimensionResource(R.dimen.controls_padding_small))
                 .size(dimensionResource(R.dimen.controls_icon_button_size))
                 .focusRing(MaterialTheme.colorScheme.primary)
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = stringResource(
-                    R.string.color_picker_cancel_button_text
-                )
+                contentDescription = stringResource(R.string.color_picker_cancel_button_text),
+                modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_size))
             )
         }
-        Spacer(Modifier.width(dimensionResource(R.dimen.controls_spacer_width_small)))
         FilledIconButton(
             onClick = onApply,
             modifier = Modifier
+                .padding(dimensionResource(R.dimen.controls_padding_small))
                 .size(dimensionResource(R.dimen.controls_icon_button_size))
                 .focusRing(MaterialTheme.colorScheme.primary)
         ) {
             Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = stringResource(R.string.color_picker_apply_button_text)
+                contentDescription = stringResource(R.string.color_picker_apply_button_text),
+                modifier = Modifier.size(dimensionResource(R.dimen.controls_icon_size))
             )
         }
     }
@@ -1004,17 +1009,19 @@ fun getReticleInnerCircleCenter(
 }
 
 private fun Modifier.focusRing(color: Color) = composed {
-    val strokeWidth = dimensionResource(R.dimen.focus_ring_stroke_width).value
-    val inset = dimensionResource(R.dimen.focus_ring_inset).value
     var isFocused by remember { mutableStateOf(false) }
+    val res = LocalContext.current.resources
+
+    val strokeWidthPx = res.getDimension(R.dimen.focus_ring_stroke_width)
+    val insetPx = res.getDimension(R.dimen.focus_ring_inset)
+    val buttonRadiusPx = res.getDimension(R.dimen.controls_icon_button_size) / 2f
+
     this
         .onFocusChanged { isFocused = it.isFocused }
         .drawWithContent {
             drawContent()
             if (isFocused) {
-                val strokeWidthPx = strokeWidth * density
-                val insetPx = inset * density
-                val radius = (size.minDimension / 2) - insetPx - (strokeWidthPx / 2)
+                val radius = buttonRadiusPx + insetPx + strokeWidthPx / 2f
                 drawCircle(
                     color = color,
                     radius = radius,
