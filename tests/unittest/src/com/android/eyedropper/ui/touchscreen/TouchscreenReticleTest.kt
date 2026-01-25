@@ -20,6 +20,7 @@ import android.graphics.Bitmap
 import android.view.PointerIcon
 import android.view.View
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -43,6 +44,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
@@ -70,6 +73,9 @@ class TouchscreenReticleTest {
     class RegularTests {
         @get:Rule
         val composeTestRule = createComposeRule()
+
+        private val testDataDimensions = TestData.reticleDimensions
+        private val reticleBackgroundWidthPx = testDataDimensions.reticleBackgroundWidthPx
 
         private val mockSendColorResult = mock<() -> Unit>()
         private val mockSendAbortResult = mock<() -> Unit>()
@@ -261,7 +267,8 @@ class TouchscreenReticleTest {
             val reticleInnerCircleCenter = Offset(500f, 500f)
             val controlsSize = IntSize(100, 40)
 
-            // Reticle direction is BOTTOM_LEFT (controls should be positioned BELOW)
+            // Reticle direction is BOTTOM_LEFT
+            // (controls fit, so they should be centered)
             val offsetBelow = calculateControlsOffset(
                 reticleDirection = ReticleDirection.BOTTOM_LEFT,
                 reticleInnerCircleCenter = reticleInnerCircleCenter,
@@ -271,7 +278,10 @@ class TouchscreenReticleTest {
             val expectedYBelow = reticleInnerCircleCenter.y +
                     (dimensions.reticleInnerCircleSizePx / 2) +
                     dimensions.controlPanelVerticalOffsetPx
+            val expectedXBelow = reticleInnerCircleCenter.x - controlsSize.width / 2
+
             assertThat(offsetBelow.y).isAtLeast(expectedYBelow.roundToInt())
+            assertThat(offsetBelow.x).isEqualTo(expectedXBelow.roundToInt())
         }
 
         @Test
@@ -280,7 +290,7 @@ class TouchscreenReticleTest {
             val reticleInnerCircleCenter = Offset(500f, 500f)
             val controlsSize = IntSize(100, 40)
 
-            // Reticle direction is TOP (controls should be positioned ABOVE)
+            // Reticle direction is TOP (controls should be ABOVE and CENTERED)
             val offsetAbove = calculateControlsOffset(
                 reticleDirection = ReticleDirection.TOP,
                 reticleInnerCircleCenter = reticleInnerCircleCenter,
@@ -291,7 +301,95 @@ class TouchscreenReticleTest {
                     (dimensions.reticleInnerCircleSizePx / 2) -
                     controlsSize.height -
                     dimensions.controlPanelVerticalOffsetPx
+            val expectedXAbove = reticleInnerCircleCenter.x - (controlsSize.width / 2)
+
             assertThat(offsetAbove.y).isAtMost(expectedYAbove.roundToInt())
+            assertThat(offsetAbove.x).isEqualTo(expectedXAbove.roundToInt())
+        }
+
+        @Test
+        fun testCalculateControlsOffset_positionedLeftAligned_clamped() {
+            val dimensions = TestData.reticleDimensions
+            val reticleInnerCircleCenter = Offset(500f, 500f)
+            // Controls wider than reticle background -> should be clamped to left edge
+            val controlsWidth = (reticleBackgroundWidthPx * 1.5).toInt()
+            val controlsSize = IntSize(controlsWidth, 40)
+
+            // Reticle direction is TOP_RIGHT (controls should be ABOVE and LEFT aligned)
+            val offsetTopRight = calculateControlsOffset(
+                reticleDirection = ReticleDirection.TOP_RIGHT,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                controlsSize = controlsSize,
+                dimensions = dimensions
+            )
+            val expectedXLeftAligned =
+                reticleInnerCircleCenter.x - dimensions.reticleBackgroundWidthPx / 2
+
+            assertThat(offsetTopRight.x).isEqualTo(expectedXLeftAligned.roundToInt())
+        }
+
+        @Test
+        fun testCalculateControlsOffset_positionedRightAligned_clamped() {
+            val dimensions = TestData.reticleDimensions
+            val reticleInnerCircleCenter = Offset(500f, 500f)
+            // Controls wider than reticle background -> should be clamped to right edge
+            val controlsWidth = (reticleBackgroundWidthPx * 1.5).toInt()
+            val controlsSize = IntSize(controlsWidth, 40)
+
+            // Reticle direction is TOP_LEFT (controls should be ABOVE and RIGHT aligned)
+            val offsetTopLeft = calculateControlsOffset(
+                reticleDirection = ReticleDirection.TOP_LEFT,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                controlsSize = controlsSize,
+                dimensions = dimensions
+            )
+            val expectedXRightAligned =
+                reticleInnerCircleCenter.x + dimensions.reticleBackgroundWidthPx / 2 -
+                controlsSize.width
+
+            assertThat(offsetTopLeft.x).isEqualTo(expectedXRightAligned.roundToInt())
+        }
+
+        @Test
+        fun testCalculateControlsOffset_positionedLeftAligned_centered() {
+            val dimensions = TestData.reticleDimensions
+            val reticleInnerCircleCenter = Offset(500f, 500f)
+            // Controls narrower than reticle background -> should be centered
+            val controlsWidth = (reticleBackgroundWidthPx * 0.5).toInt()
+            val controlsSize = IntSize(controlsWidth, 40)
+
+            // Reticle direction is TOP_RIGHT (controls should be  ABOVE and CENTERED)
+            val offsetTopRight = calculateControlsOffset(
+                reticleDirection = ReticleDirection.TOP_RIGHT,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                controlsSize = controlsSize,
+                dimensions = dimensions
+            )
+            val expectedXCentered =
+                reticleInnerCircleCenter.x - controlsSize.width / 2
+
+            assertThat(offsetTopRight.x).isEqualTo(expectedXCentered.roundToInt())
+        }
+
+        @Test
+        fun testCalculateControlsOffset_positionedRightAligned_centered() {
+            val dimensions = TestData.reticleDimensions
+            val reticleInnerCircleCenter = Offset(500f, 500f)
+            // Controls narrower than reticle background -> should be centered
+            val controlsWidth = (reticleBackgroundWidthPx * 0.5).toInt()
+            val controlsSize = IntSize(controlsWidth, 40)
+
+            // Reticle direction is TOP_LEFT (controls should be ABOVE and CENTERED)
+            val offsetTopLeft = calculateControlsOffset(
+                reticleDirection = ReticleDirection.TOP_LEFT,
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                controlsSize = controlsSize,
+                dimensions = dimensions
+            )
+            val expectedXCentered =
+                reticleInnerCircleCenter.x - controlsSize.width / 2
+
+            assertThat(offsetTopLeft.x).isEqualTo(expectedXCentered.roundToInt())
         }
 
         @Test
@@ -432,6 +530,44 @@ class TouchscreenReticleTest {
                 capturedView!!.context, PointerIcon.TYPE_NULL
             )
             assertThat(capturedView!!.pointerIcon).isEqualTo(expectedIcon)
+        }
+
+        @Test
+        fun touchscreenReticle_controls_heightGrowsWithFontScale() {
+            val hoveredColor = 0x00FF00
+            val colorHex = "#%06X".format(hoveredColor)
+            val expandedFontScale = 4f
+
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showControls = true, hoveredColor = hoveredColor)
+
+            val fontScale = mutableStateOf(1f)
+
+            composeTestRule.setContent {
+                val currentDensity = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = currentDensity.density,
+                        fontScale = fontScale.value
+                    )
+                ) {
+                    TouchscreenReticle(viewModel = mockViewModel)
+                }
+            }
+
+            // Measure height with normal font scale
+            val normalBounds = composeTestRule.onNodeWithText(colorHex).getUnclippedBoundsInRoot()
+            val normalHeight = normalBounds.bottom - normalBounds.top
+
+            // Increase font scale
+            fontScale.value = expandedFontScale // Make it large to ensure it exceeds min height
+            composeTestRule.waitForIdle()
+
+            // Measure height with large font scale
+            val largeBounds = composeTestRule.onNodeWithText(colorHex).getUnclippedBoundsInRoot()
+            val largeHeight = largeBounds.bottom - largeBounds.top
+
+            assertThat(largeHeight.value).isGreaterThan(normalHeight.value)
         }
     }
 
