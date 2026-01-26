@@ -883,12 +883,11 @@ private fun DrawScope.drawMagnifiedContent(
         )
     }
     clipPath(innerCirclePath) {
-        val patchRadiusPx = magnifiedPatchNumPx / 2.0f
-
-        val magnifiedPatchTopLeft = Offset(
-            bitmapPointerPositionPx.x - patchRadiusPx,
-            bitmapPointerPositionPx.y - patchRadiusPx
-        ).round()
+        val patchRadius = magnifiedPatchNumPx / 2
+        val magnifiedPatchTopLeft = IntOffset(
+            bitmapPointerPositionPx.x.roundToInt() - patchRadius,
+            bitmapPointerPositionPx.y.roundToInt() - patchRadius
+        )
         val magnifiedPatchSize = IntSize(magnifiedPatchNumPx, magnifiedPatchNumPx)
         // 1) Apply a base background color that is visible when our magnified patch is not full;
         // i.e. at edges where reticle will display a half patch

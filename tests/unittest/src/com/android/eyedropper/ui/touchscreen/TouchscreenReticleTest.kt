@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalView
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -50,6 +52,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
+import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.android.eyedropper.util.InputMode
 import com.google.common.truth.Truth.assertThat
@@ -62,6 +65,8 @@ import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
@@ -543,6 +548,67 @@ class TouchscreenReticleTest {
                 capturedView!!.context, PointerIcon.TYPE_NULL
             )
             assertThat(capturedView!!.pointerIcon).isEqualTo(expectedIcon)
+        }
+
+        @Test
+        fun touchscreenReticle_fractionalCoordinates_alignsWithRoundingLogic() {
+            // 1. Setup Bitmap with distinct colors at indices 9 and 10
+            val bitmap = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.BLACK)
+            val colorAt9 = android.graphics.Color.RED
+            val colorAt10 = android.graphics.Color.BLUE
+            // Set row 10
+            bitmap.setPixel(9, 10, colorAt9)
+            bitmap.setPixel(10, 10, colorAt10)
+
+            imageBitmapStateFlow.value = bitmap.asImageBitmap()
+
+            // 2. Set Pointer Position to 9.6f
+            // Logic: 9.6f rounds to 10. The selection logic picks pixel number 10 (BLUE).
+            // The display logic should also center pixel number 10.
+            val pointerX = 9.6f
+            val pointerY = 10.0f
+            pointerPositionStateFlow.value = Offset(pointerX, pointerY)
+
+            // 3. Force Reticle Direction to BOTTOM_RIGHT so it doesn't clip off top-left
+            uiStateStateFlow.value = TouchscreenReticleState(
+                inputMode = InputMode.TOUCHSCREEN,
+                showReticle = true,
+                reticleDirection = ReticleDirection.BOTTOM_RIGHT
+            )
+
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+            composeTestRule.waitForIdle()
+
+            // 4. Capture dimensions passed to ViewModel
+            val captor = argumentCaptor<ReticleDimensions>()
+            // It might be called multiple times due to recomposition
+            verify(mockViewModel, atLeastOnce()).setReticleDimensions(captor.capture())
+            val dimensions = captor.lastValue
+
+            // 5. Calculate expected center position on screen
+            val handleCenter = Offset(pointerX, pointerY)
+            val reticleCenter = getReticleInnerCircleCenter(
+                handleCenter,
+                dimensions,
+                ReticleDirection.BOTTOM_RIGHT.toAngle()
+            )
+
+            // 6. Capture screenshot and verify color
+            val nodeBitmap = composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .captureToImage()
+                .asAndroidBitmap()
+
+            // Check the exact center pixel
+            val capturedColor = nodeBitmap.getPixel(
+                reticleCenter.x.roundToInt(),
+                reticleCenter.y.roundToInt()
+            )
+
+            assertThat(capturedColor).isEqualTo(colorAt10)
+            assertThat(capturedColor).isNotEqualTo(colorAt9)
         }
 
         @Test
