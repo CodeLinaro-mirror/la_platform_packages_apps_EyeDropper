@@ -44,11 +44,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
@@ -207,6 +210,48 @@ class TouchscreenReticleTest {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY).assertExists()
+        }
+
+        @Test
+        fun touchscreenReticle_arrowButtons_touchTargets_are48dp() {
+            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            val expectedSize = 48.dp
+            composeTestRule.onNodeWithContentDescription("Up")
+                .assertTouchHeightIsEqualTo(expectedSize)
+                .assertTouchWidthIsEqualTo(expectedSize)
+
+            composeTestRule.onNodeWithContentDescription("Down")
+                .assertTouchHeightIsEqualTo(expectedSize)
+                .assertTouchWidthIsEqualTo(expectedSize)
+
+            composeTestRule.onNodeWithContentDescription("Left")
+                .assertTouchHeightIsEqualTo(expectedSize)
+                .assertTouchWidthIsEqualTo(expectedSize)
+
+            composeTestRule.onNodeWithContentDescription("Right")
+                .assertTouchHeightIsEqualTo(expectedSize)
+                .assertTouchWidthIsEqualTo(expectedSize)
+        }
+
+        @Test
+        fun touchscreenReticle_controlButtons_touchTargets_are48dp() {
+            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            val expectedSize = 48.dp
+            composeTestRule.onNodeWithContentDescription("Apply")
+                .assertTouchHeightIsEqualTo(expectedSize)
+                .assertTouchWidthIsEqualTo(expectedSize)
+
+            composeTestRule.onNodeWithContentDescription("Cancel")
+                .assertTouchHeightIsEqualTo(expectedSize)
+                .assertTouchWidthIsEqualTo(expectedSize)
         }
 
         @Test

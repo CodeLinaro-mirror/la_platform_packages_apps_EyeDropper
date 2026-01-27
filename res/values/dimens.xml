@@ -36,7 +36,7 @@
     <dimen name="reticle_shadow_radius">8dp</dimen>
     <dimen name="reticle_shadow_dy">4dp</dimen>
 
-    <dimen name="control_panel_vertical_offset">28dp</dimen>
+    <dimen name="control_panel_vertical_offset">10dp</dimen>
     <dimen name="controls_width">174dp</dimen>
     <dimen name="controls_height">48dp</dimen>
     <dimen name="controls_corner_radius">100dp</dimen>
