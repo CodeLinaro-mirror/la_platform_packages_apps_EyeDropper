@@ -93,7 +93,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     @Inject lateinit var displayListener: DesktopDisplayListener
     @Inject lateinit var displayManager: DisplayManager
 
-    private var abortMainActivityCallback: (() -> Unit)? = null // needed for onConfigChanged
+    private var onAbort: (() -> Unit)? = null
     private var hasOverlayShown = false // "Overlay" refers to all overlays across all displays
 
     private lateinit var displayIds: Set<Int>
@@ -156,7 +156,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         Log.d(TAG, "onConfigurationChanged called, newConfig: $newConfig")
-        abortMainActivityCallback?.invoke()
+        onAbort?.invoke()
     }
 
     override fun onDestroy() {
@@ -178,6 +178,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, showUiOverlay called")
         if (hasOverlayShown) return
         hasOverlayShown = true
+        this.onAbort = onAbort
 
         val isDesktopMode = inputHelper.isDesktopMode()
 
@@ -230,6 +231,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, removeUIOverlay called")
         if (!hasOverlayShown) return
         hasOverlayShown = false
+        onAbort = null
 
         displayIds.forEach { displayId -> teardownViewResources(displayId) }
 
