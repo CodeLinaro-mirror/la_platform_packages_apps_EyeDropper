@@ -423,14 +423,6 @@ fun TouchscreenReticle(
                 viewModel.updateBitmapPointerPosition(newPosition, InputMode.TOUCHSCREEN)
             }
 
-            ArrowButtonsOverlay(
-                reticleInnerCircleCenter = reticleInnerCircleCenter,
-                arcRadius = arcRadius,
-                arrowPressHandler = arrowPressHandler,
-                tint = drawProps.config.reticleOutlineColor,
-                modifier = Modifier.testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
-            )
-
             var controlsSize by remember { mutableStateOf(IntSize.Zero) }
             Controls(
                 showButtons = uiState.showControls,
@@ -447,6 +439,14 @@ fun TouchscreenReticle(
                             drawProps.dimensions
                         )
                     }
+            )
+
+            ArrowButtonsOverlay(
+                reticleInnerCircleCenter = reticleInnerCircleCenter,
+                arcRadius = arcRadius,
+                arrowPressHandler = arrowPressHandler,
+                tint = drawProps.config.reticleOutlineColor,
+                modifier = Modifier.testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
         }
     }
@@ -587,13 +587,13 @@ fun calculateControlsOffset(
         // Position below the inner circle
         val innerCircleBottom =
             reticleInnerCircleCenter.y +
-                    dimensions.reticleInnerCircleSizePx / 2
+                    dimensions.reticleBackgroundWidthPx / 2
         innerCircleBottom + dimensions.controlPanelVerticalOffsetPx
     } else {
         // Position above the inner circle
         val innerCircleTop =
             reticleInnerCircleCenter.y -
-                    dimensions.reticleInnerCircleSizePx / 2
+                    dimensions.reticleBackgroundWidthPx / 2
         innerCircleTop - controlsSize.height -
                 dimensions.controlPanelVerticalOffsetPx
     }
@@ -883,12 +883,11 @@ private fun DrawScope.drawMagnifiedContent(
         )
     }
     clipPath(innerCirclePath) {
-        val patchRadiusPx = magnifiedPatchNumPx / 2.0f
-
-        val magnifiedPatchTopLeft = Offset(
-            bitmapPointerPositionPx.x - patchRadiusPx,
-            bitmapPointerPositionPx.y - patchRadiusPx
-        ).round()
+        val patchRadius = magnifiedPatchNumPx / 2
+        val magnifiedPatchTopLeft = IntOffset(
+            bitmapPointerPositionPx.x.roundToInt() - patchRadius,
+            bitmapPointerPositionPx.y.roundToInt() - patchRadius
+        )
         val magnifiedPatchSize = IntSize(magnifiedPatchNumPx, magnifiedPatchNumPx)
         // 1) Apply a base background color that is visible when our magnified patch is not full;
         // i.e. at edges where reticle will display a half patch
