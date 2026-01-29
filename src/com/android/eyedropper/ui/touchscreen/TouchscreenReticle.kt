@@ -24,6 +24,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -429,6 +430,7 @@ fun TouchscreenReticle(
                 color = Color(uiState.hoveredColor),
                 onApply = viewModel.sendColorResult!!,
                 onCancel = viewModel.sendAbortResult!!,
+                outlineColor = drawProps.config.additionalOutlineColor,
                 modifier = Modifier
                     .onSizeChanged { controlsSize = it }
                     .offset {
@@ -636,13 +638,14 @@ private fun Controls(
     color: Color,
     onApply: () -> Unit,
     onCancel: () -> Unit,
+    outlineColor: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
         shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
+        border = BorderStroke(dimensionResource(R.dimen.additional_outline_width), outlineColor)
     ) {
         val padding = dimensionResource(R.dimen.controls_padding_small)
         val paddingLarge = dimensionResource(R.dimen.controls_padding_large)
@@ -850,6 +853,12 @@ private fun DrawScope.drawReticleBackground(
         drawPath(
             path = path,
             color = drawProps.config.reticleBackgroundColor,
+        )
+
+        drawPath(
+            path = path,
+            color = drawProps.config.additionalOutlineColor,
+            style = Stroke(width = drawProps.dimensions.additionalOutlineWidthPx)
         )
     }
 }
