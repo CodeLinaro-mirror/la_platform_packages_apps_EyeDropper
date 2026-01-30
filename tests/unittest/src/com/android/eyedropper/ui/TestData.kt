@@ -37,5 +37,6 @@ object TestData {
         reticleHandleIconSizePx = 50f,
         reticleShadowRadiusPx = 8f,
         reticleShadowDyPx = 4f,
+        additionalOutlineWidthPx = 1f,
     )
 }
