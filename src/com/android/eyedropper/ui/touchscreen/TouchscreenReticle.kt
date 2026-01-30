@@ -645,6 +645,7 @@ private fun Controls(
     modifier: Modifier = Modifier
 ) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
