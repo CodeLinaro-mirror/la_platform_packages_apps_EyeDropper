@@ -111,8 +111,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -144,6 +146,7 @@ import kotlin.math.sqrt
 
 object TouchscreenReticleTestTags {
     const val CANVAS = "canvas"
+    const val HEX_COLOR_TEXT = "hexColorText"
     const val ARROW_BUTTONS_OVERLAY = "arrowButtonsOverlay"
     const val APPLY_BUTTON = "apply"
     const val CANCEL_BUTTON = "cancel"
@@ -664,7 +667,12 @@ private fun Controls(
             val colorDescription = stringResource(R.string.color_picker_selected_color_description, hexCode)
             Text(
                 text = "#$hexCode",
-                modifier = Modifier.semantics { contentDescription = colorDescription },
+                modifier = Modifier
+                    .testTag(TouchscreenReticleTestTags.HEX_COLOR_TEXT)
+                    .semantics {
+                        contentDescription = colorDescription
+                        liveRegion = LiveRegionMode.Polite
+                    },
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                 ),

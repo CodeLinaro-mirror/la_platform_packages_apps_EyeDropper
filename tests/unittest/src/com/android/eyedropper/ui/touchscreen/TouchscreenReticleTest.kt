@@ -17,6 +17,7 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.view.PointerIcon
 import android.view.View
 import androidx.compose.animation.core.Animatable
@@ -46,6 +47,10 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.platform.LocalDensity
@@ -692,6 +697,19 @@ class TouchscreenReticleTest {
             val largeHeight = largeBounds.bottom - largeBounds.top
 
             assertThat(largeHeight.value).isGreaterThan(normalHeight.value)
+        }
+
+        @Test
+        fun colorText_hasLiveRegion() {
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            val matcher = SemanticsMatcher.expectValue(
+                SemanticsProperties.LiveRegion, LiveRegionMode.Polite
+            )
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.HEX_COLOR_TEXT)
+                .assert(matcher)
         }
     }
 
