@@ -89,6 +89,7 @@ data class ReticleDimensions(
     val reticleHandleIconSizePx: Float,
     val reticleShadowRadiusPx: Float,
     val reticleShadowDyPx: Float,
+    val additionalOutlineWidthPx: Float,
 )
 
 data class ReticleConfig(
@@ -96,6 +97,7 @@ data class ReticleConfig(
     val keyMoveAmountPx: Int,
     val containerColor: Color,
     val reticleOutlineColor: Color,
+    val additionalOutlineColor: Color,
     val reticleBackgroundColor: Color,
     val reticleShadowColor: Color,
     val iconBitmap: ImageBitmap,
@@ -116,6 +118,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
 
     val colorScheme = MaterialTheme.colorScheme
     val reticleOutlineColor = colorScheme.onSurface
+    val additionalOutlineColor = colorScheme.outlineVariant
     val reticleBackgroundColor = colorScheme.surfaceContainerHigh
     val containerColor = colorScheme.surfaceVariant
     val iconBitmap = ComposableDrawableLoader.drawableToBitmap(R.drawable.ic_eyedropper_icon)
@@ -168,7 +171,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 reticleHandleIconSizePx = res.getDimension(R.dimen.reticle_handle_icon_size),
                 reticleShadowRadiusPx = res.getDimension(R.dimen.reticle_shadow_radius),
                 reticleShadowDyPx = res.getDimension(R.dimen.reticle_shadow_dy),
-
+                additionalOutlineWidthPx = res.getDimension(R.dimen.additional_outline_width),
                 ),
             config = ReticleConfig(
                 magnifiedPatchNumPx = res.getInteger(
@@ -177,6 +180,7 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 keyMoveAmountPx = res.getInteger(R.integer.key_move_amount_px),
                 containerColor = containerColor,
                 reticleOutlineColor = reticleOutlineColor,
+                additionalOutlineColor = additionalOutlineColor,
                 reticleBackgroundColor = reticleBackgroundColor,
                 reticleShadowColor = Color(res.getColor(R.color.reticle_shadow_color, theme)),
                 iconBitmap = iconBitmap,
