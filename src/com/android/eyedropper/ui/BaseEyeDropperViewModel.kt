@@ -77,7 +77,7 @@ abstract class BaseEyeDropperViewModel(
      * This sets the bitmap and configures the callbacks to return the result from the bitmap.
      * May be overridden to initialize additional attributes used by subclasses.
      */
-    open fun initialize(
+    fun initialize(
         bitmap: Bitmap,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit
