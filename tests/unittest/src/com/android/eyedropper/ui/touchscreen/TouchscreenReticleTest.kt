@@ -30,11 +30,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -45,19 +52,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
-import androidx.compose.ui.test.assertTouchHeightIsEqualTo
-import androidx.compose.ui.test.assertTouchWidthIsEqualTo
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
 import com.android.eyedropper.ui.utils.ReticleDimensions
@@ -199,14 +200,26 @@ class TouchscreenReticleTest {
             }
 
             // Verify Control buttons are focusable
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON).assertHasClickAction()
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANCEL_BUTTON).assertHasClickAction()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.APPLY_BUTTON
+            ).assertHasClickAction()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.CANCEL_BUTTON
+            ).assertHasClickAction()
 
             // Verify Arrow buttons are focusable
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.UP_BUTTON).assertHasClickAction()
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.DOWN_BUTTON).assertHasClickAction()
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.LEFT_BUTTON).assertHasClickAction()
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.RIGHT_BUTTON).assertHasClickAction()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.UP_BUTTON
+            ).assertHasClickAction()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.DOWN_BUTTON
+            ).assertHasClickAction()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.LEFT_BUTTON
+            ).assertHasClickAction()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.RIGHT_BUTTON
+            ).assertHasClickAction()
         }
 
         @Test
@@ -214,7 +227,9 @@ class TouchscreenReticleTest {
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY).assertExists()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY
+            ).assertExists()
         }
 
         @Test
@@ -224,20 +239,21 @@ class TouchscreenReticleTest {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
 
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
             val expectedSize = 48.dp
-            composeTestRule.onNodeWithContentDescription("Up")
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.UP_BUTTON)
                 .assertTouchHeightIsEqualTo(expectedSize)
                 .assertTouchWidthIsEqualTo(expectedSize)
 
-            composeTestRule.onNodeWithContentDescription("Down")
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.DOWN_BUTTON)
                 .assertTouchHeightIsEqualTo(expectedSize)
                 .assertTouchWidthIsEqualTo(expectedSize)
 
-            composeTestRule.onNodeWithContentDescription("Left")
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.LEFT_BUTTON)
                 .assertTouchHeightIsEqualTo(expectedSize)
                 .assertTouchWidthIsEqualTo(expectedSize)
 
-            composeTestRule.onNodeWithContentDescription("Right")
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.RIGHT_BUTTON)
                 .assertTouchHeightIsEqualTo(expectedSize)
                 .assertTouchWidthIsEqualTo(expectedSize)
         }
@@ -249,12 +265,13 @@ class TouchscreenReticleTest {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
 
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
             val expectedSize = 48.dp
-            composeTestRule.onNodeWithContentDescription("Apply")
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON)
                 .assertTouchHeightIsEqualTo(expectedSize)
                 .assertTouchWidthIsEqualTo(expectedSize)
 
-            composeTestRule.onNodeWithContentDescription("Cancel")
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANCEL_BUTTON)
                 .assertTouchHeightIsEqualTo(expectedSize)
                 .assertTouchWidthIsEqualTo(expectedSize)
         }
@@ -269,8 +286,12 @@ class TouchscreenReticleTest {
             }
 
             // Buttons should not exist
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON).assertDoesNotExist()
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANCEL_BUTTON).assertDoesNotExist()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.APPLY_BUTTON
+            ).assertDoesNotExist()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.CANCEL_BUTTON
+            ).assertDoesNotExist()
 
             // Text should still exist (e.g. #FF0000)
             composeTestRule.onNodeWithText("#FF0000").assertExists()
@@ -512,7 +533,9 @@ class TouchscreenReticleTest {
 
             // Advance time past animation duration (default is usually 500ms for AnimatedVisibility)
             composeTestRule.mainClock.advanceTimeBy(1000)
-            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON).assertDoesNotExist()
+            composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.APPLY_BUTTON
+            ).assertDoesNotExist()
         }
 
         @Test
@@ -525,7 +548,9 @@ class TouchscreenReticleTest {
 
             val applyBounds = composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON)
                 .getUnclippedBoundsInRoot()
-            val cancelBounds = composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANCEL_BUTTON)
+            val cancelBounds = composeTestRule.onNodeWithTag(
+                TouchscreenReticleTestTags.CANCEL_BUTTON
+            )
                 .getUnclippedBoundsInRoot()
 
             assertThat(applyBounds.left).isGreaterThan(cancelBounds.right)
@@ -595,7 +620,8 @@ class TouchscreenReticleTest {
             composeTestRule.waitForIdle()
 
             val expectedIcon = PointerIcon.getSystemIcon(
-                capturedView!!.context, PointerIcon.TYPE_NULL
+                capturedView!!.context,
+                PointerIcon.TYPE_NULL
             )
             assertThat(capturedView!!.pointerIcon).isEqualTo(expectedIcon)
         }
@@ -706,7 +732,8 @@ class TouchscreenReticleTest {
             }
 
             val matcher = SemanticsMatcher.expectValue(
-                SemanticsProperties.LiveRegion, LiveRegionMode.Polite
+                SemanticsProperties.LiveRegion,
+                LiveRegionMode.Polite
             )
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.HEX_COLOR_TEXT)
                 .assert(matcher)
@@ -798,9 +825,24 @@ class TouchscreenReticleTest {
                     ),
                     // Boundary conditions
                     TestParams(TouchscreenReticleTestTags.UP_BUTTON, topEdge, topEdge, topEdge),
-                    TestParams(TouchscreenReticleTestTags.DOWN_BUTTON, bottomEdge, bottomEdge, bottomEdge),
-                    TestParams(TouchscreenReticleTestTags.LEFT_BUTTON, leftEdge, leftEdge, leftEdge),
-                    TestParams(TouchscreenReticleTestTags.RIGHT_BUTTON, rightEdge, rightEdge, rightEdge)
+                    TestParams(
+                        TouchscreenReticleTestTags.DOWN_BUTTON,
+                        bottomEdge,
+                        bottomEdge,
+                        bottomEdge
+                    ),
+                    TestParams(
+                        TouchscreenReticleTestTags.LEFT_BUTTON,
+                        leftEdge,
+                        leftEdge,
+                        leftEdge
+                    ),
+                    TestParams(
+                        TouchscreenReticleTestTags.RIGHT_BUTTON,
+                        rightEdge,
+                        rightEdge,
+                        rightEdge
+                    )
                 )
             }
         }
