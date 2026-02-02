@@ -52,6 +52,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
+import com.android.eyedropper.ui.touchscreen.ActiveDisplayTracker
 import com.android.eyedropper.ui.touchscreen.TouchscreenReticle
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.util.InputHelper
@@ -101,6 +102,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
     @VisibleForTesting
     val displayIdToDisplayComponentsMap: MutableMap<Int, DisplayComponents> = mutableMapOf()
+
+    private lateinit var activeDisplayTracker: ActiveDisplayTracker
 
     /**
      * ViewModelStoreOwner/SavedStateRegistryOwner implementations required for LifecycleService.
@@ -174,7 +177,11 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
      * only set through the LocalBinder after onCreate() is already called. This service shouldn't
      * obtain its own set of `displayIds` to ensure against inconsistent states.
      */
-    override fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit) {
+    override fun showUiOverlay(
+        mainActivityDisplayId: Int,
+        onSelectColor: (Int) -> Unit,
+        onAbort: () -> Unit
+    ) {
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, showUiOverlay called")
         if (hasOverlayShown) return
         hasOverlayShown = true
@@ -203,19 +210,17 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             throw RuntimeException("Desktop mode finds no cursors present.")
         }
 
+        val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
+        activeDisplayTracker = ActiveDisplayTracker(
+            displayIdToDisplayComponentsMap, cursorInfo, mainActivityDisplayId, initialInputMode
+        )
         displayIds.forEach { displayId ->
             setupDisplayComponents(displayId)
-
-            val cursorPosition = cursorInfo?.let { (displayWithCursorId, pos) ->
-                pos.takeIf { displayWithCursorId == displayId }
-            }
 
             setupViewResources(
                 displayId,
                 wrappedOnSelectColor,
                 wrappedOnAbort,
-                cursorPosition = cursorPosition,
-                isDesktopMode
             )
         }
 
@@ -273,8 +278,6 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         displayId: Int,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
-        cursorPosition: Offset? = null,
-        isDesktopMode: Boolean
     ) {
         Log.d(TAG, "Initializing overlay view for display $displayId...")
 
@@ -286,20 +289,16 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             val windowManager = displayComponent.windowManager
             val viewModel = displayComponent.touchscreenViewModel
 
-            val isCursorOnDisplay = {
-                val cursorInfo = inputHelper.getCursorPosition(setOf(displayId))
-                cursorInfo?.first == displayId
-            }
-
-            val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
             viewModel.initialize(
                 screenshotBitmap,
-                cursorPosition,
-                initialInputMode,
+                { inputMode: InputMode -> activeDisplayTracker.updateInputMode(inputMode) },
+                { hasCursor: Boolean, newPos: Offset ->
+                    activeDisplayTracker.updateDisplayHasCursor(displayId, hasCursor, newPos)
+                },
                 onColorSelected,
-                onSelectionCanceled,
-                isCursorOnDisplay
+                onSelectionCanceled
             )
+            activeDisplayTracker.onViewModelInitialized(displayId)
 
             try {
                 selectColorView.setContent {

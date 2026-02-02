@@ -97,7 +97,8 @@ class TouchscreenReticleTest {
             Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888).asImageBitmap()
         )
         private val pointerPositionStateFlow = MutableStateFlow(Offset(500f, 500f))
-        private val uiStateStateFlow = MutableStateFlow(TouchscreenReticleState())
+        private val uiStateStateFlow =
+            MutableStateFlow(TouchscreenReticleState(showReticle = true))
         private val mockViewModel = mock<TouchscreenViewModel> {
             on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
             on { uiState } doReturn uiStateStateFlow.asStateFlow()
@@ -126,7 +127,8 @@ class TouchscreenReticleTest {
         @Test
         fun touchscreenReticle_onClick_callsCallback() {
             // Set inputMode to POINTER to allow click at any spot to send result
-            uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showReticle = true, inputMode = InputMode.POINTER)
 
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
@@ -194,7 +196,8 @@ class TouchscreenReticleTest {
 
         @Test
         fun touchscreenReticle_elements_areFocusable() {
-            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showReticle = true, showControls = true)
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -234,7 +237,8 @@ class TouchscreenReticleTest {
 
         @Test
         fun touchscreenReticle_arrowButtons_touchTargets_are48dp() {
-            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showReticle = true, showControls = true)
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -260,7 +264,8 @@ class TouchscreenReticleTest {
 
         @Test
         fun touchscreenReticle_controlButtons_touchTargets_are48dp() {
-            uiStateStateFlow.value = TouchscreenReticleState(showControls = true)
+            uiStateStateFlow.value =
+                TouchscreenReticleState(showReticle = true, showControls = true)
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -279,8 +284,8 @@ class TouchscreenReticleTest {
         @Test
         fun touchscreenReticle_showControlsFalse_hidesButtonsPreservesText() {
             // Set showControls to false
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = false, hoveredColor = 0xFF0000)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true, showControls = false, hoveredColor = 0xFF0000)
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -300,8 +305,11 @@ class TouchscreenReticleTest {
         @Test
         fun touchscreenReticle_showControlsTrue_showsButtonsAndText() {
             // Set showControls to true
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true,
+                showControls = true,
+                hoveredColor = 0x00FF00
+            )
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -318,8 +326,11 @@ class TouchscreenReticleTest {
         fun touchscreenReticle_showsColorDescription() {
             val hoveredColor = 0xFF554C
             val hexCode = "FF554C"
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = true, hoveredColor = hoveredColor)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true,
+                showControls = true,
+                hoveredColor = hoveredColor
+            )
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -340,14 +351,14 @@ class TouchscreenReticleTest {
                     enter(Offset(100f, 100f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(true, InputMode.POINTER)
+            verify(mockViewModel).updateHasCursor(true, InputMode.POINTER, Offset(100f, 100f))
 
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .performMouseInput {
-                    exit(Offset(100f, 100f))
+                    exit(Offset(50f, 50f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(false, InputMode.POINTER)
+            verify(mockViewModel).updateHasCursor(false, InputMode.POINTER, Offset(50f, 50f))
         }
 
         @Test
@@ -513,8 +524,11 @@ class TouchscreenReticleTest {
         @Test
         fun touchscreenReticle_controlsAnimation_isAnimated() {
             composeTestRule.mainClock.autoAdvance = false
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true,
+                showControls = true,
+                hoveredColor = 0x00FF00
+            )
 
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
@@ -524,8 +538,8 @@ class TouchscreenReticleTest {
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON).assertExists()
 
             // Hide controls
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = false, hoveredColor = 0x00FF00)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true, showControls = false, hoveredColor = 0x00FF00)
 
             // Advance time slightly (e.g. 50ms) - should still be visible (animating out)
             composeTestRule.mainClock.advanceTimeBy(50)
@@ -540,8 +554,8 @@ class TouchscreenReticleTest {
 
         @Test
         fun touchscreenReticle_controls_applyIsOnTheRight() {
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = true, hoveredColor = 0x00FF00)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true, showControls = true, hoveredColor = 0x00FF00)
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
             }
@@ -559,7 +573,8 @@ class TouchscreenReticleTest {
         @Test
         fun touchscreenReticle_mouseHover_updatesPosition() {
             // Set inputMode to POINTER to ensure updateBitmapPointerPosition is relevant
-            uiStateStateFlow.value = TouchscreenReticleState(inputMode = InputMode.POINTER)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true, inputMode = InputMode.POINTER)
 
             composeTestRule.setContent {
                 TouchscreenReticle(viewModel = mockViewModel)
@@ -599,7 +614,7 @@ class TouchscreenReticleTest {
 
             // updateHasCursor is called by Enter/Exit events in the same block as the getInputMode
             // check. Touch down triggers an Enter event with SOURCE_TOUCHSCREEN.
-            verify(mockViewModel).updateHasCursor(true, InputMode.TOUCHSCREEN)
+            verify(mockViewModel).updateHasCursor(true, InputMode.TOUCHSCREEN, Offset(200f, 200f))
         }
 
         @Test
@@ -693,8 +708,8 @@ class TouchscreenReticleTest {
             val colorHex = "#%06X".format(hoveredColor)
             val expandedFontScale = 4f
 
-            uiStateStateFlow.value =
-                TouchscreenReticleState(showControls = true, hoveredColor = hoveredColor)
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showReticle = true, showControls = true, hoveredColor = hoveredColor)
 
             val fontScale = mutableStateOf(1f)
 
@@ -756,7 +771,8 @@ class TouchscreenReticleTest {
             Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888).asImageBitmap()
         )
         private val pointerPositionStateFlow = MutableStateFlow(Offset(500f, 500f))
-        private val uiStateStateFlow = MutableStateFlow(TouchscreenReticleState())
+        private val uiStateStateFlow =
+            MutableStateFlow(TouchscreenReticleState(showReticle = true))
         private val mockViewModel = mock<TouchscreenViewModel> {
             on { imageBitmap } doReturn imageBitmapStateFlow.asStateFlow()
             on { uiState } doReturn uiStateStateFlow.asStateFlow()
