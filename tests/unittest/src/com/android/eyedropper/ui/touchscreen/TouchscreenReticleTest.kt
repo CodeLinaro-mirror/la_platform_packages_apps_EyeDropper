@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -56,6 +57,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -752,6 +754,62 @@ class TouchscreenReticleTest {
             )
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.HEX_COLOR_TEXT)
                 .assert(matcher)
+        }
+
+        @Test
+        fun touchscreenReticle_rtl_elementsFollowReticle() {
+            uiStateStateFlow.value = TouchscreenReticleState(
+                showControls = true,
+                showReticle = true
+            )
+
+            // Start at center to ensure stable ReticleDirection (TOP)
+            val startX = 500f
+            val startY = 500f
+            pointerPositionStateFlow.value = Offset(startX, startY)
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    TouchscreenReticle(viewModel = mockViewModel)
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // Get initial positions
+            val initialUpBtnBounds =
+                composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.UP_BUTTON)
+                    .getUnclippedBoundsInRoot()
+            val initialApplyBtnBounds =
+                composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON)
+                    .getUnclippedBoundsInRoot()
+
+            // Move reticle by +100, +100
+            val deltaPx = 100f
+            pointerPositionStateFlow.value = Offset(startX + deltaPx, startY + deltaPx)
+            composeTestRule.waitForIdle()
+
+            // Get new positions
+            val newUpBtnBounds =
+                composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.UP_BUTTON)
+                    .getUnclippedBoundsInRoot()
+            val newApplyBtnBounds =
+                composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.APPLY_BUTTON)
+                    .getUnclippedBoundsInRoot()
+
+            // Calculate expected delta in Dp
+            val deltaDp = with(composeTestRule.density) { deltaPx.toDp() }
+            val tolerance = 1.0.dp
+
+            // Verify movement matches delta.
+            assertThat(newUpBtnBounds.left.value).isWithin(tolerance.value)
+                .of((initialUpBtnBounds.left + deltaDp).value)
+            assertThat(newUpBtnBounds.top.value).isWithin(tolerance.value)
+                .of((initialUpBtnBounds.top + deltaDp).value)
+
+            assertThat(newApplyBtnBounds.left.value).isWithin(tolerance.value)
+                .of((initialApplyBtnBounds.left + deltaDp).value)
+            assertThat(newApplyBtnBounds.top.value).isWithin(tolerance.value)
+                .of((initialApplyBtnBounds.top + deltaDp).value)
         }
     }
 
