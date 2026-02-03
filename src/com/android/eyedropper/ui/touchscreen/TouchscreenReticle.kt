@@ -234,10 +234,12 @@ fun TouchscreenReticle(
 
     // The fullscreen container that receives input and draws the reticle
     Box(modifier = modifier.fillMaxSize()) {
+        val contentDescription = stringResource(R.string.color_picker_description)
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(TouchscreenReticleTestTags.CANVAS)
+                .semantics { this.contentDescription = contentDescription }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->

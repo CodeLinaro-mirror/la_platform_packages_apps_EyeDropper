@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.eyedropper.R
 import com.android.eyedropper.anyOffset
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
@@ -129,6 +131,20 @@ class TouchscreenReticleTest {
             composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
                 .assertIsDisplayed()
         }
+
+        @Test
+        fun touchscreenReticle_hasContentDescription() {
+            composeTestRule.setContent {
+                TouchscreenReticle(viewModel = mockViewModel)
+            }
+
+            val expectedDescription = InstrumentationRegistry.getInstrumentation().targetContext
+                .getString(R.string.color_picker_description)
+
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .assertContentDescriptionEquals(expectedDescription)
+        }
+
 
         @Test
         fun touchscreenReticle_onClick_callsCallback() {
