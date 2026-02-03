@@ -70,7 +70,7 @@ data class TouchscreenReticleState(
     /**
      * Whether the reticle should be visible.
      */
-    val showReticle: Boolean = true,
+    val showReticle: Boolean = false,
 
     /**
      * The current input mode.

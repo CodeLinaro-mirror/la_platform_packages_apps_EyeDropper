@@ -130,7 +130,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun desktopMode_onStop_unbindsService() {
+    fun desktopMode_destroy_unbindsService() {
         whenever(mockInputHelper.isDesktopMode()) doReturn true
 
         launchActivityScenario().use { scenario ->
@@ -142,8 +142,7 @@ class MainActivityTest {
             onIdle()
             assertThat(connectionInstance?.isBound).isTrue()
 
-            // Move to a state that triggers onStop (e.g., CREATED)
-            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.DESTROYED)
             onIdle()
 
             assertThat(connectionInstance?.isBound).isFalse()
@@ -164,7 +163,12 @@ class MainActivityTest {
             assertThat(connectionInstance?.isBound).isTrue()
 
             // Move to a state that triggers onStop (e.g., CREATED)
-            scenario.moveToState(Lifecycle.State.CREATED)
+            try {
+                scenario.moveToState(Lifecycle.State.CREATED)
+            } catch (_: AssertionError) {
+                // Expected because the ending state is expected to be destroyed, but the wait
+                // needs 45s to timeout
+            }
             onIdle()
 
             assertThat(scenario.state).isEqualTo(Lifecycle.State.DESTROYED)

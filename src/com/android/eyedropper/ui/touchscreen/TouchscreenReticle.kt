@@ -35,8 +35,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -116,15 +114,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.roundToIntSize
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
@@ -313,15 +307,15 @@ fun TouchscreenReticle(
                                 }
 
                                 PointerEventType.Enter -> {
-                                    viewModel.updateHasCursor(true, inputMode)
+                                    viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
 
                                 PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false, inputMode)
+                                    viewModel.updateHasCursor(false, inputMode, newPos)
                                 }
 
                                 PointerEventType.Press -> {
-                                    viewModel.updateHasCursor(true, inputMode)
+                                    viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
                             }
                         }
@@ -665,7 +659,8 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val hexCode = "%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF)
-            val colorDescription = stringResource(R.string.color_picker_selected_color_description, hexCode)
+            val colorDescription =
+                stringResource(R.string.color_picker_selected_color_description, hexCode)
             Text(
                 text = "#$hexCode",
                 modifier = Modifier
