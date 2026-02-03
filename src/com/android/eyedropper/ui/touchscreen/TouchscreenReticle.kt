@@ -310,10 +310,6 @@ fun TouchscreenReticle(
                                     viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
 
-                                PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false, inputMode, newPos)
-                                }
-
                                 PointerEventType.Press -> {
                                     viewModel.updateHasCursor(true, inputMode, newPos)
                                 }

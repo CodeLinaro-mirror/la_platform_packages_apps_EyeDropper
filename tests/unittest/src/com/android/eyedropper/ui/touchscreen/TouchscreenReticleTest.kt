@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.eyedropper.anyOffset
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
 import com.android.eyedropper.ui.utils.ReticleDimensions
@@ -74,10 +75,13 @@ import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 @RunWith(Enclosed::class)
@@ -358,7 +362,7 @@ class TouchscreenReticleTest {
                     exit(Offset(50f, 50f))
                 }
             composeTestRule.waitForIdle()
-            verify(mockViewModel).updateHasCursor(false, InputMode.POINTER, Offset(50f, 50f))
+            verify(mockViewModel, never()).updateHasCursor(eq(false), any(), anyOffset())
         }
 
         @Test
