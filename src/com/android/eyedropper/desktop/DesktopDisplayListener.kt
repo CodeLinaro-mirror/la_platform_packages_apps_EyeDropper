@@ -46,6 +46,5 @@ class DesktopDisplayListener @Inject constructor() : DisplayManager.DisplayListe
 
     override fun onDisplayChanged(displayId: Int) {
         Log.d(TAG, "Display $displayId changed")
-        abortCallback?.invoke()
     }
 }
