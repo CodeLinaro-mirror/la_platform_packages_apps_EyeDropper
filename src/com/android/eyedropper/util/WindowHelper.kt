@@ -44,6 +44,8 @@ class WindowHelper @Inject constructor(
         ).apply {
             title = "EyeDropperOverlay"
             gravity = Gravity.TOP or Gravity.START // Set origin to be top left
+            layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
 
             // Set the flag so input events can be passed through to surfaces behind this window
             privateFlags = privateFlags or WindowManager.LayoutParams.PRIVATE_FLAG_TRUSTED_OVERLAY
