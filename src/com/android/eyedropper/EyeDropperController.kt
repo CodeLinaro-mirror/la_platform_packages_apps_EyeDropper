@@ -23,12 +23,13 @@ interface EyeDropperController {
     /**
      * Initialize UI components (overlay/listener) capable of 1) Color selection 2) Cancellation.
      *
+     * @param mainActivityDisplayId the display ID where [MainActivity] runs
      * @param onSelectColor sends the selected ARGB color as an integer to the sender of the Intent
      * @param onAbort ends the MainActivity and signals cancellation to the sender of the Intent
      *
      *  Both (1) and (2) end in finish().
      */
-    fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit)
+    fun showUiOverlay(mainActivityDisplayId: Int, onSelectColor: (Int) -> Unit, onAbort: () -> Unit)
 
     /**
      * Undoes showUiOverlay().

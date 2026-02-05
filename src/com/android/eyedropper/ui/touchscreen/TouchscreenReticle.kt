@@ -24,6 +24,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -34,8 +35,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -110,18 +109,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.roundToIntSize
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
@@ -143,6 +140,7 @@ import kotlin.math.sqrt
 
 object TouchscreenReticleTestTags {
     const val CANVAS = "canvas"
+    const val HEX_COLOR_TEXT = "hexColorText"
     const val ARROW_BUTTONS_OVERLAY = "arrowButtonsOverlay"
     const val APPLY_BUTTON = "apply"
     const val CANCEL_BUTTON = "cancel"
@@ -309,15 +307,15 @@ fun TouchscreenReticle(
                                 }
 
                                 PointerEventType.Enter -> {
-                                    viewModel.updateHasCursor(true, inputMode)
+                                    viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
 
                                 PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false, inputMode)
+                                    viewModel.updateHasCursor(false, inputMode, newPos)
                                 }
 
                                 PointerEventType.Press -> {
-                                    viewModel.updateHasCursor(true, inputMode)
+                                    viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
                             }
                         }
@@ -429,6 +427,7 @@ fun TouchscreenReticle(
                 color = Color(uiState.hoveredColor),
                 onApply = viewModel.sendColorResult!!,
                 onCancel = viewModel.sendAbortResult!!,
+                outlineColor = drawProps.config.additionalOutlineColor,
                 modifier = Modifier
                     .onSizeChanged { controlsSize = it }
                     .offset {
@@ -636,6 +635,7 @@ private fun Controls(
     color: Color,
     onApply: () -> Unit,
     onCancel: () -> Unit,
+    outlineColor: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -643,6 +643,7 @@ private fun Controls(
         shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
+        border = BorderStroke(dimensionResource(R.dimen.additional_outline_width), outlineColor)
     ) {
         val padding = dimensionResource(R.dimen.controls_padding_small)
         val paddingLarge = dimensionResource(R.dimen.controls_padding_large)
@@ -658,10 +659,16 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val hexCode = "%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF)
-            val colorDescription = stringResource(R.string.color_picker_selected_color_description, hexCode)
+            val colorDescription =
+                stringResource(R.string.color_picker_selected_color_description, hexCode)
             Text(
                 text = "#$hexCode",
-                modifier = Modifier.semantics { contentDescription = colorDescription },
+                modifier = Modifier
+                    .testTag(TouchscreenReticleTestTags.HEX_COLOR_TEXT)
+                    .semantics {
+                        contentDescription = colorDescription
+                        liveRegion = LiveRegionMode.Polite
+                    },
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                 ),
@@ -850,6 +857,12 @@ private fun DrawScope.drawReticleBackground(
         drawPath(
             path = path,
             color = drawProps.config.reticleBackgroundColor,
+        )
+
+        drawPath(
+            path = path,
+            color = drawProps.config.additionalOutlineColor,
+            style = Stroke(width = drawProps.dimensions.additionalOutlineWidthPx)
         )
     }
 }
