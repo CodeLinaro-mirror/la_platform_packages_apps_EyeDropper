@@ -18,9 +18,12 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="6485689561000974154">"Kichagua rangi"</string>
     <string name="color_picker_cancel_button_text" msgid="4117678766375878116">"Acha"</string>
-    <string name="color_picker_apply_button_text" msgid="6938973276178624128">"Weka"</string>
-    <string name="color_picker_move_up_button_text" msgid="277047984049078825">"Juu"</string>
-    <string name="color_picker_move_down_button_text" msgid="2980968026394908307">"Chini"</string>
-    <string name="color_picker_move_left_button_text" msgid="5354096510621766891">"Kushoto"</string>
-    <string name="color_picker_move_right_button_text" msgid="3811019276376031699">"Kulia"</string>
+    <string name="color_picker_apply_button_text" msgid="7289386335519026969">"Thibitisha"</string>
+    <string name="color_picker_move_up_button_text" msgid="2311395173938120878">"Sogeza juu kwa pikseli moja"</string>
+    <string name="color_picker_move_down_button_text" msgid="1122879554247439475">"Sogeza chini kwa pikseli moja"</string>
+    <string name="color_picker_move_left_button_text" msgid="5045311859056666668">"Sogeza kushoto kwa pikseli moja"</string>
+    <string name="color_picker_move_right_button_text" msgid="8386677740458498528">"Sogeza kulia kwa pikseli moja"</string>
+    <string name="color_picker_selected_color_description" msgid="2002028496069821449">"Rangi ya <xliff:g id="COLOR_HEX">%1$s</xliff:g>"</string>
+    <!-- no translation found for color_picker_description (4766216513059803408) -->
+    <skip />
 </resources>
