@@ -17,6 +17,7 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.view.Display
+import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.android.eyedropper.DisplayComponents
 import com.android.eyedropper.util.InputMode
@@ -60,6 +61,27 @@ class ActiveDisplayTracker(
         } else {
             deactivateDisplay(displayId)
         }
+    }
+
+    /**
+     * Centralized key event dispatching.
+     *
+     * If the event originated from the currently active display, we return false. This tells the
+     * calling View to proceed with its normal dispatching chain (passing the event to Compose,
+     * handling focus navigation, etc.).
+     *
+     * If the event came from a different display (e.g. keyboard focus is on Display 1, but user is
+     * controlling Display 2), we forward the event to the active view.
+     *
+     * @return true if the event was consumed (handled), false otherwise.
+     */
+    fun dispatchKeyEvent(event: KeyEvent, sourceDisplayId: Int): Boolean {
+        if (activeDisplayId == Display.INVALID_DISPLAY || sourceDisplayId == activeDisplayId) {
+            return false
+        }
+
+        val components = displayIdToDisplayComponentsMapping[activeDisplayId] ?: return false
+        return components.selectColorView.dispatchKeyEvent(event)
     }
 
     private fun activateDisplay(displayId: Int, position: Offset) {
