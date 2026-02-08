@@ -35,4 +35,7 @@
   <string description="Accessibility description for the selected color. [CHAR LIMIT=NONE]"
       name="color_picker_selected_color_description">Color <xliff:g id="color_hex" example="FF554C">%1$s</xliff:g></string>
 
+  <string description="Accessibility announcement for the color picker. [CHAR LIMIT=NONE]"
+      name="color_picker_description">Color Picker</string>
+
 </resources>

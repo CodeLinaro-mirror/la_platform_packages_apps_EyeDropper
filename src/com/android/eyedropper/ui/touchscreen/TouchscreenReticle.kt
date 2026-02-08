@@ -36,18 +36,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -62,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -235,10 +234,12 @@ fun TouchscreenReticle(
 
     // The fullscreen container that receives input and draws the reticle
     Box(modifier = modifier.fillMaxSize()) {
+        val contentDescription = stringResource(R.string.color_picker_description)
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(TouchscreenReticleTestTags.CANVAS)
+                .semantics { this.contentDescription = contentDescription }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->
@@ -308,10 +309,6 @@ fun TouchscreenReticle(
 
                                 PointerEventType.Enter -> {
                                     viewModel.updateHasCursor(true, inputMode, newPos)
-                                }
-
-                                PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false, inputMode, newPos)
                                 }
 
                                 PointerEventType.Press -> {
@@ -429,8 +426,9 @@ fun TouchscreenReticle(
                 onCancel = viewModel.sendAbortResult!!,
                 outlineColor = drawProps.config.additionalOutlineColor,
                 modifier = Modifier
+                    .align(AbsoluteAlignment.TopLeft)
                     .onSizeChanged { controlsSize = it }
-                    .offset {
+                    .absoluteOffset {
                         calculateControlsOffset(
                             uiState.reticleDirection,
                             reticleInnerCircleCenter,
@@ -445,7 +443,9 @@ fun TouchscreenReticle(
                 arcRadius = arcRadius,
                 arrowPressHandler = arrowPressHandler,
                 tint = drawProps.config.reticleOutlineColor,
-                modifier = Modifier.testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
         }
     }
@@ -478,13 +478,13 @@ private fun ArrowButtonsOverlay(
             ),
             ArrowInfo(
                 ReticleDirectionButton.LEFT,
-                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                Icons.Default.KeyboardArrowLeft,
                 R.string.color_picker_move_left_button_text,
                 TouchscreenReticleTestTags.LEFT_BUTTON
             ),
             ArrowInfo(
                 ReticleDirectionButton.RIGHT,
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                Icons.Default.KeyboardArrowRight,
                 R.string.color_picker_move_right_button_text,
                 TouchscreenReticleTestTags.RIGHT_BUTTON
             )
@@ -498,7 +498,8 @@ private fun ArrowButtonsOverlay(
                 arcRadius = arcRadius,
                 onTap = { arrowPressHandler(info.direction, 1) },
                 onLongPress = { arrowPressHandler(info.direction, LONG_PRESS_MOVE_PX) },
-                tint = tint
+                tint = tint,
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft)
             )
         }
     }
@@ -512,15 +513,16 @@ private fun ArrowButton(
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     tint: Color,
+    modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val iconButtonSize = dimensionResource(R.dimen.icon_button_size)
     val iconSize = dimensionResource(R.dimen.icon_size)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(iconButtonSize)
             .testTag(arrowInfo.testTag)
-            .offset {
+            .absoluteOffset {
                 val position = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                     arrowInfo.direction,
                     (iconButtonSize / 2).toPx().roundToInt(),
