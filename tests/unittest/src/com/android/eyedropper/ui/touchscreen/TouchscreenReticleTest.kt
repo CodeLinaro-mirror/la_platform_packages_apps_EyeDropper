@@ -87,6 +87,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @RunWith(Enclosed::class)
 class TouchscreenReticleTest {
@@ -830,6 +831,52 @@ class TouchscreenReticleTest {
                 .of((initialApplyBtnBounds.left + deltaDp).value)
             assertThat(newApplyBtnBounds.top.value).isWithin(tolerance.value)
                 .of((initialApplyBtnBounds.top + deltaDp).value)
+        }
+
+        @Test
+        fun touchscreenReticle_onDispatchKeyEvent_consumed_stopsPropagation() {
+            val onDispatchKeyEvent = mock<(android.view.KeyEvent) -> Boolean>()
+            doReturn(true).whenever(onDispatchKeyEvent).invoke(any())
+
+            composeTestRule.setContent {
+                TouchscreenReticle(
+                    viewModel = mockViewModel,
+                    onDispatchKeyEvent = onDispatchKeyEvent
+                )
+            }
+
+            // Perform key input on the canvas (where onPreviewKeyEvent is attached)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.DirectionUp) }
+
+            // Verify onDispatchKeyEvent was called
+            verify(onDispatchKeyEvent, atLeastOnce()).invoke(any())
+
+            // Verify propagation stopped (ViewModel NOT updated for local move)
+            verify(mockViewModel, never()).updateBitmapPointerPosition(anyOffset(), any())
+        }
+
+        @Test
+        fun touchscreenReticle_onDispatchKeyEvent_notConsumed_propagates() {
+            val onDispatchKeyEvent = mock<(android.view.KeyEvent) -> Boolean>()
+            doReturn(false).whenever(onDispatchKeyEvent).invoke(any())
+
+            composeTestRule.setContent {
+                TouchscreenReticle(
+                    viewModel = mockViewModel,
+                    onDispatchKeyEvent = onDispatchKeyEvent
+                )
+            }
+
+            // Perform key input
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.DirectionUp) }
+
+            // Verify onDispatchKeyEvent was called
+            verify(onDispatchKeyEvent, atLeastOnce()).invoke(any())
+
+            // Verify propagation continued (ViewModel IS updated for local move)
+            verify(mockViewModel).updateBitmapPointerPosition(anyOffset(), any())
         }
     }
 

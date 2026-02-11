@@ -24,6 +24,5 @@
     <string name="color_picker_move_left_button_text" msgid="5045311859056666668">"एक पिक्सेल बायाँतिर सार्नुहोस्"</string>
     <string name="color_picker_move_right_button_text" msgid="8386677740458498528">"एक पिक्सेल दायाँतिर सार्नुहोस्"</string>
     <string name="color_picker_selected_color_description" msgid="2002028496069821449">"रङ <xliff:g id="COLOR_HEX">%1$s</xliff:g>"</string>
-    <!-- no translation found for color_picker_description (4766216513059803408) -->
-    <skip />
+    <string name="color_picker_description" msgid="4766216513059803408">"कलर पिकर"</string>
 </resources>
