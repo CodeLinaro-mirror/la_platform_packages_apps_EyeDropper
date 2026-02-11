@@ -56,6 +56,7 @@ import com.android.eyedropper.desktop.DesktopInputDeviceListener
 import com.android.eyedropper.ui.touchscreen.ActiveDisplayTracker
 import com.android.eyedropper.ui.touchscreen.TouchscreenReticle
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.InputMode
 import com.android.eyedropper.util.WindowHelper
@@ -295,6 +296,9 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                 { inputMode: InputMode -> activeDisplayTracker.updateInputMode(inputMode) },
                 { hasCursor: Boolean, newPos: Offset ->
                     activeDisplayTracker.updateDisplayHasCursor(displayId, hasCursor, newPos)
+                },
+                { direction: ReticleDirectionButton ->
+                    activeDisplayTracker.handleBoundaryHit(displayId, direction)
                 },
                 onColorSelected,
                 onSelectionCanceled

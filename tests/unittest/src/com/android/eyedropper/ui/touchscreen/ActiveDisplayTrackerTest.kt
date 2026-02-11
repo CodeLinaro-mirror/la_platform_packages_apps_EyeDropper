@@ -23,9 +23,11 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.DisplayComponents
 import com.android.eyedropper.anyOffset
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.util.InputMode
 import com.google.common.collect.ImmutableMap
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -315,5 +317,30 @@ class ActiveDisplayTrackerTest {
         assertThat(result).isFalse()
         verify(defaultComposeView, never()).dispatchKeyEvent(any())
         verify(secondaryComposeView, never()).dispatchKeyEvent(any())
+    }
+
+    @Test
+    fun testHandleBoundaryHit_switchesDisplay() {
+        val tracker = ActiveDisplayTracker(
+            displayIdToDisplayComponentsMap,
+            initialCursorPosition = null,
+            SECONDARY_DISPLAY,
+            InputMode.KEYBOARD
+        )
+        tracker.onViewModelInitialized(SECONDARY_DISPLAY)
+
+        val currentPos = Offset(100f, 100f)
+        whenever(secondaryDisplayViewModel.bitmapPointerPosition).thenReturn(
+            MutableStateFlow(currentPos)
+        )
+
+        // Moving Left from Secondary -> Should find Default
+        tracker.handleBoundaryHit(SECONDARY_DISPLAY, ReticleDirectionButton.LEFT)
+
+        verify(secondaryDisplayViewModel).deactivate()
+
+        // Default display width is 200. New X should be 199.
+        val expectedPos = Offset(199f, 100f)
+        verify(defaultDisplayViewModel).activate(expectedPos, InputMode.KEYBOARD)
     }
 }
