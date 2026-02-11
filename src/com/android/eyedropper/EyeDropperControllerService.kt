@@ -55,6 +55,7 @@ import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
 import com.android.eyedropper.ui.touchscreen.ActiveDisplayTracker
 import com.android.eyedropper.ui.touchscreen.TouchscreenReticle
+import com.android.eyedropper.ui.utils.DisplayTopologyHelper
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.util.InputHelper
@@ -95,6 +96,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     @Inject lateinit var inputDeviceListener: DesktopInputDeviceListener
     @Inject lateinit var displayListener: DesktopDisplayListener
     @Inject lateinit var displayManager: DisplayManager
+    @Inject lateinit var displayTopologyHelper: DisplayTopologyHelper
 
     private var onAbort: (() -> Unit)? = null
     private var hasOverlayShown = false // "Overlay" refers to all overlays across all displays
@@ -214,7 +216,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
         val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
         activeDisplayTracker = ActiveDisplayTracker(
-            displayIdToDisplayComponentsMap, cursorInfo, mainActivityDisplayId, initialInputMode
+            displayIdToDisplayComponentsMap, cursorInfo, mainActivityDisplayId, initialInputMode,
+            displayTopologyHelper
         )
         displayIds.forEach { displayId ->
             setupDisplayComponents(displayId)

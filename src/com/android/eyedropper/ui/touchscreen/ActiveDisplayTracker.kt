@@ -20,7 +20,9 @@ import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.android.eyedropper.DisplayComponents
+import com.android.eyedropper.ui.utils.DisplayTopologyHelper
 import com.android.eyedropper.ui.utils.ReticleDirectionButton
+import com.android.eyedropper.ui.utils.TopologyResult
 import com.android.eyedropper.util.InputMode
 
 class ActiveDisplayTracker(
@@ -28,6 +30,7 @@ class ActiveDisplayTracker(
     private val initialCursorPosition: Pair<Int, Offset>?,
     private val mainActivityDisplay: Int,
     private var inputMode: InputMode,
+    private val displayTopologyHelper: DisplayTopologyHelper,
 ) {
     private var activeDisplayId = Display.INVALID_DISPLAY
 
@@ -86,39 +89,30 @@ class ActiveDisplayTracker(
     }
 
     fun handleBoundaryHit(sourceDisplayId: Int, direction: ReticleDirectionButton) {
-        // TODO: b/481305814 - Read real topology. For now, assume simple linear layout or cycle.
-        // We simply try to find another display.
-        val targetDisplayId = displayIdToDisplayComponentsMapping.keys
-            .firstOrNull { it != sourceDisplayId }
-            ?: return
-
         val sourceComponents = displayIdToDisplayComponentsMapping[sourceDisplayId] ?: return
-        val targetComponents = displayIdToDisplayComponentsMapping[targetDisplayId] ?: return
-        val sourceBitmap = sourceComponents.touchscreenViewModel.androidBitmap ?: return
-        val targetBitmap = targetComponents.touchscreenViewModel.androidBitmap ?: return
-
         val currentPos = sourceComponents.touchscreenViewModel.bitmapPointerPosition.value
 
-        val newPos = when (direction) {
-            ReticleDirectionButton.LEFT -> {
-                // Moving Left from Source -> Enter Right of Target
-                Offset((targetBitmap.width - 1).toFloat(), currentPos.y)
+        var targetDisplayId = Display.INVALID_DISPLAY
+        var targetPos = Offset.Unspecified
+
+        val topologyResult = displayTopologyHelper.findAdjacentDisplay(
+            sourceDisplayId, direction, currentPos, displayIdToDisplayComponentsMapping
+        )
+
+        when (topologyResult) {
+            is TopologyResult.Found -> {
+                targetDisplayId = topologyResult.displayId
+                targetPos = topologyResult.position
             }
-            ReticleDirectionButton.RIGHT -> {
-                // Moving Right from Source -> Enter Left of Target
-                Offset(0f, currentPos.y)
-            }
-            ReticleDirectionButton.UP -> {
-                // Moving Up from Source -> Enter Bottom of Target
-                Offset(currentPos.x, (targetBitmap.height - 1).toFloat())
-            }
-            ReticleDirectionButton.DOWN -> {
-                // Moving Down from Source -> Enter Top of Target
-                Offset(currentPos.x, 0f)
+            is TopologyResult.WallHit,
+            is TopologyResult.Unavailable -> {
+                return
             }
         }
 
-        activateDisplay(targetDisplayId, newPos)
+        if (targetDisplayId != Display.INVALID_DISPLAY) {
+            activateDisplay(targetDisplayId, targetPos)
+        }
     }
 
     private fun activateDisplay(displayId: Int, position: Offset) {

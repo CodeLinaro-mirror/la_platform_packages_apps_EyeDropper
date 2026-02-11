@@ -24,6 +24,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.android.eyedropper.ui.utils.ReticleDirectionButton
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.DOWN
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.LEFT
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.RIGHT
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.UP
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.util.InputMode
 import com.google.common.truth.Truth
@@ -433,19 +437,19 @@ class TouchscreenViewModelTest {
 
             // Move left out of bounds
             viewModel.updateBitmapPointerPosition(Offset(-1f, 50f), InputMode.KEYBOARD)
-            verify(mockOnBoundaryHit).invoke(ReticleDirectionButton.LEFT)
+            verify(mockOnBoundaryHit).invoke(LEFT)
 
             // Move right out of bounds
             viewModel.updateBitmapPointerPosition(Offset(width.toFloat(), 50f), InputMode.KEYBOARD)
-            verify(mockOnBoundaryHit).invoke(ReticleDirectionButton.RIGHT)
+            verify(mockOnBoundaryHit).invoke(RIGHT)
 
             // Move up out of bounds
             viewModel.updateBitmapPointerPosition(Offset(50f, -1f), InputMode.KEYBOARD)
-            verify(mockOnBoundaryHit).invoke(ReticleDirectionButton.UP)
+            verify(mockOnBoundaryHit).invoke(UP)
 
             // Move down out of bounds
             viewModel.updateBitmapPointerPosition(Offset(50f, height.toFloat()), InputMode.KEYBOARD)
-            verify(mockOnBoundaryHit).invoke(ReticleDirectionButton.DOWN)
+            verify(mockOnBoundaryHit).invoke(DOWN)
         }
 
         @Test
