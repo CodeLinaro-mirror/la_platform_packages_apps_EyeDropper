@@ -23,6 +23,7 @@ import android.hardware.display.DisplayManager
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -310,7 +311,13 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                     }
                     MaterialTheme(colorScheme = colorScheme) {
                         TouchscreenReticle(
-                            viewModel = displayComponent.touchscreenViewModel
+                            viewModel = displayComponent.touchscreenViewModel,
+                            onDispatchKeyEvent = { event ->
+                                activeDisplayTracker.dispatchKeyEvent(
+                                    event,
+                                    displayId
+                                )
+                            }
                         )
                     }
                 }

@@ -93,6 +93,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -174,6 +175,7 @@ private data class ArrowInfo(
 fun TouchscreenReticle(
     modifier: Modifier = Modifier,
     viewModel: TouchscreenViewModel,
+    onDispatchKeyEvent: (android.view.KeyEvent) -> Boolean = { false },
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -240,6 +242,12 @@ fun TouchscreenReticle(
                 .fillMaxSize()
                 .testTag(TouchscreenReticleTestTags.CANVAS)
                 .semantics { this.contentDescription = contentDescription }
+                .onPreviewKeyEvent { event ->
+                    if (onDispatchKeyEvent(event.nativeKeyEvent)) {
+                        return@onPreviewKeyEvent true
+                    }
+                    false
+                }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->
