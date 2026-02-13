@@ -965,24 +965,29 @@ class TouchscreenReticleTest {
                         center.copy(x = center.x + LONG_PRESS_MOVE_PX)
                     ),
                     // Boundary conditions
-                    TestParams(TouchscreenReticleTestTags.UP_BUTTON, topEdge, topEdge, topEdge),
+                    TestParams(
+                        TouchscreenReticleTestTags.UP_BUTTON,
+                        topEdge,
+                        topEdge.copy(y = -1f),
+                        topEdge.copy(y = -LONG_PRESS_MOVE_PX.toFloat())
+                    ),
                     TestParams(
                         TouchscreenReticleTestTags.DOWN_BUTTON,
                         bottomEdge,
-                        bottomEdge,
-                        bottomEdge
+                        bottomEdge.copy(y = 1000f),
+                        bottomEdge.copy(y = 999f + LONG_PRESS_MOVE_PX)
                     ),
                     TestParams(
                         TouchscreenReticleTestTags.LEFT_BUTTON,
                         leftEdge,
-                        leftEdge,
-                        leftEdge
+                        leftEdge.copy(x = -1f),
+                        leftEdge.copy(x = -LONG_PRESS_MOVE_PX.toFloat())
                     ),
                     TestParams(
                         TouchscreenReticleTestTags.RIGHT_BUTTON,
                         rightEdge,
-                        rightEdge,
-                        rightEdge
+                        rightEdge.copy(x = 1000f),
+                        rightEdge.copy(x = 999f + LONG_PRESS_MOVE_PX)
                     )
                 )
             }
