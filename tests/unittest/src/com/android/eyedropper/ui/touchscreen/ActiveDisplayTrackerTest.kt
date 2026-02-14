@@ -23,9 +23,13 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.DisplayComponents
 import com.android.eyedropper.anyOffset
+import com.android.eyedropper.ui.utils.DisplayTopologyHelper
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.LEFT
+import com.android.eyedropper.ui.utils.TopologyResult
 import com.android.eyedropper.util.InputMode
 import com.google.common.collect.ImmutableMap
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +57,7 @@ class ActiveDisplayTrackerTest {
 
     val defaultComposeView: ComposeView = mock()
     val secondaryComposeView: ComposeView = mock()
+    val mockDisplayTopologyHelper: DisplayTopologyHelper = mock()
 
     val displayIdToDisplayComponentsMap = ImmutableMap.of(
         DEFAULT_DISPLAY,
@@ -81,7 +86,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.POINTER
+            InputMode.POINTER,
+            mockDisplayTopologyHelper
         )
 
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
@@ -99,7 +105,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             Pair(DEFAULT_DISPLAY, Offset(50f, 50f)),
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
 
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
@@ -117,7 +124,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             Pair(DEFAULT_DISPLAY, Offset(50f, 50f)),
             SECONDARY_DISPLAY,
-            InputMode.KEYBOARD
+            InputMode.KEYBOARD,
+            mockDisplayTopologyHelper
         )
 
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
@@ -136,7 +144,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             Pair(DEFAULT_DISPLAY, initialCursorPos),
             SECONDARY_DISPLAY,
-            InputMode.POINTER
+            InputMode.POINTER,
+            mockDisplayTopologyHelper
         )
 
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
@@ -154,7 +163,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -170,7 +180,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -188,7 +199,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -206,7 +218,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -223,7 +236,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -240,7 +254,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.TOUCHSCREEN
+            InputMode.TOUCHSCREEN,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -258,7 +273,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.POINTER
+            InputMode.POINTER,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -280,7 +296,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.POINTER
+            InputMode.POINTER,
+            mockDisplayTopologyHelper
         )
         tracker.onViewModelInitialized(DEFAULT_DISPLAY)
         tracker.onViewModelInitialized(SECONDARY_DISPLAY)
@@ -305,7 +322,8 @@ class ActiveDisplayTrackerTest {
             displayIdToDisplayComponentsMap,
             initialCursorPosition = null,
             SECONDARY_DISPLAY,
-            InputMode.POINTER
+            InputMode.POINTER,
+            mockDisplayTopologyHelper
         )
         // No display initialized/activated
 
@@ -315,5 +333,35 @@ class ActiveDisplayTrackerTest {
         assertThat(result).isFalse()
         verify(defaultComposeView, never()).dispatchKeyEvent(any())
         verify(secondaryComposeView, never()).dispatchKeyEvent(any())
+    }
+
+    @Test
+    fun testHandleBoundaryHit_switchesDisplay() {
+        val tracker = ActiveDisplayTracker(
+            displayIdToDisplayComponentsMap,
+            initialCursorPosition = null,
+            SECONDARY_DISPLAY,
+            InputMode.KEYBOARD,
+            mockDisplayTopologyHelper
+        )
+        tracker.onViewModelInitialized(SECONDARY_DISPLAY)
+
+        val currentPos = Offset(100f, 100f)
+        whenever(secondaryDisplayViewModel.bitmapPointerPosition).thenReturn(
+            MutableStateFlow(currentPos)
+        )
+
+        val expectedPos = Offset(199f, 100f)
+        whenever(mockDisplayTopologyHelper.findAdjacentDisplay(
+            SECONDARY_DISPLAY, LEFT, currentPos, displayIdToDisplayComponentsMap
+        )).thenReturn(TopologyResult.Found(DEFAULT_DISPLAY, expectedPos))
+
+        // Moving Left from Secondary -> Should find Default
+        tracker.handleBoundaryHit(SECONDARY_DISPLAY, LEFT)
+
+        verify(secondaryDisplayViewModel).deactivate()
+
+        // Default display width is 200. New X should be 199.
+        verify(defaultDisplayViewModel).activate(expectedPos, InputMode.KEYBOARD)
     }
 }

@@ -20,6 +20,9 @@ import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.android.eyedropper.DisplayComponents
+import com.android.eyedropper.ui.utils.DisplayTopologyHelper
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
+import com.android.eyedropper.ui.utils.TopologyResult
 import com.android.eyedropper.util.InputMode
 
 class ActiveDisplayTracker(
@@ -27,6 +30,7 @@ class ActiveDisplayTracker(
     private val initialCursorPosition: Pair<Int, Offset>?,
     private val mainActivityDisplay: Int,
     private var inputMode: InputMode,
+    private val displayTopologyHelper: DisplayTopologyHelper,
 ) {
     private var activeDisplayId = Display.INVALID_DISPLAY
 
@@ -82,6 +86,33 @@ class ActiveDisplayTracker(
 
         val components = displayIdToDisplayComponentsMapping[activeDisplayId] ?: return false
         return components.selectColorView.dispatchKeyEvent(event)
+    }
+
+    fun handleBoundaryHit(sourceDisplayId: Int, direction: ReticleDirectionButton) {
+        val sourceComponents = displayIdToDisplayComponentsMapping[sourceDisplayId] ?: return
+        val currentPos = sourceComponents.touchscreenViewModel.bitmapPointerPosition.value
+
+        var targetDisplayId = Display.INVALID_DISPLAY
+        var targetPos = Offset.Unspecified
+
+        val topologyResult = displayTopologyHelper.findAdjacentDisplay(
+            sourceDisplayId, direction, currentPos, displayIdToDisplayComponentsMapping
+        )
+
+        when (topologyResult) {
+            is TopologyResult.Found -> {
+                targetDisplayId = topologyResult.displayId
+                targetPos = topologyResult.position
+            }
+            is TopologyResult.WallHit,
+            is TopologyResult.Unavailable -> {
+                return
+            }
+        }
+
+        if (targetDisplayId != Display.INVALID_DISPLAY) {
+            activateDisplay(targetDisplayId, targetPos)
+        }
     }
 
     private fun activateDisplay(displayId: Int, position: Offset) {

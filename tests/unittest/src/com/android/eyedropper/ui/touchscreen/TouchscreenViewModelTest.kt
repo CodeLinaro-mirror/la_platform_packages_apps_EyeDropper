@@ -23,6 +23,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.DOWN
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.LEFT
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.RIGHT
+import com.android.eyedropper.ui.utils.ReticleDirectionButton.UP
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.util.InputMode
 import com.google.common.truth.Truth
@@ -52,6 +57,7 @@ class TouchscreenViewModelTest {
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
             viewModel.initialize(
                 bitmap,
+                mock(),
                 mock(),
                 mock(),
                 mock(),
@@ -93,6 +99,7 @@ class TouchscreenViewModelTest {
         private val savedStateHandle = SavedStateHandle()
         private val mockOnInputModeChange = mock<(InputMode) -> Unit>()
         private val mockOnHasCursorChange = mock<(Boolean, Offset) -> Unit>()
+        private val mockOnBoundaryHit = mock<(ReticleDirectionButton) -> Unit>()
         private val mockOnColorSelected: (Int) -> Unit = mock()
         private val mockOnSelectionCanceled: () -> Unit = mock()
 
@@ -108,6 +115,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -122,6 +130,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -137,6 +146,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -155,6 +165,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -172,6 +183,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -192,6 +204,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -227,6 +240,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -246,6 +260,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -264,6 +279,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -280,6 +296,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -299,6 +316,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -318,6 +336,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -337,6 +356,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -355,6 +375,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -380,6 +401,7 @@ class TouchscreenViewModelTest {
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
@@ -399,12 +421,45 @@ class TouchscreenViewModelTest {
         }
 
         @Test
+        fun updateBitmapPointerPosition_triggersBoundaryHit() {
+            val width = 100
+            val height = 100
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnBoundaryHit,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.TOUCHSCREEN)
+
+            // Move left out of bounds
+            viewModel.updateBitmapPointerPosition(Offset(-1f, 50f), InputMode.KEYBOARD)
+            verify(mockOnBoundaryHit).invoke(LEFT)
+
+            // Move right out of bounds
+            viewModel.updateBitmapPointerPosition(Offset(width.toFloat(), 50f), InputMode.KEYBOARD)
+            verify(mockOnBoundaryHit).invoke(RIGHT)
+
+            // Move up out of bounds
+            viewModel.updateBitmapPointerPosition(Offset(50f, -1f), InputMode.KEYBOARD)
+            verify(mockOnBoundaryHit).invoke(UP)
+
+            // Move down out of bounds
+            viewModel.updateBitmapPointerPosition(Offset(50f, height.toFloat()), InputMode.KEYBOARD)
+            verify(mockOnBoundaryHit).invoke(DOWN)
+        }
+
+        @Test
         fun updateReticleDirection_considersControlsHeight() {
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
             viewModel.initialize(
                 bitmap,
                 mockOnInputModeChange,
                 mockOnHasCursorChange,
+                mockOnBoundaryHit,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
