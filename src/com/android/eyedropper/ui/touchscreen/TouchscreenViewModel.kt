@@ -24,6 +24,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.android.eyedropper.ui.BaseEyeDropperViewModel
 import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.util.InputMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,6 +58,7 @@ class TouchscreenViewModel @Inject constructor(
 
     private var reportInputMode: ((InputMode) -> Unit)? = null
     private var reportHasCursor: ((Boolean, Offset) -> Unit)? = null
+    private var reportBoundaryHit: ((ReticleDirectionButton) -> Unit)? = null
 
     /**
      * Set initial reticle ring color.
@@ -65,12 +67,14 @@ class TouchscreenViewModel @Inject constructor(
         bitmap: Bitmap,
         onInputModeChange: (InputMode) -> Unit,
         onHasCursorChange: (Boolean, Offset) -> Unit,
+        onBoundaryHit: (ReticleDirectionButton) -> Unit,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
     ) {
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
         reportInputMode = onInputModeChange
         reportHasCursor = onHasCursorChange
+        reportBoundaryHit = onBoundaryHit
     }
 
     fun activate(position: Offset, inputMode: InputMode) {
@@ -88,6 +92,22 @@ class TouchscreenViewModel @Inject constructor(
     }
 
     fun updateBitmapPointerPosition(newOffset: Offset, inputMode: InputMode) {
+        val width = androidBitmap?.width ?: return
+        val height = androidBitmap?.height ?: return
+
+        val boundaryHit = when {
+            newOffset.x < 0 -> ReticleDirectionButton.LEFT
+            newOffset.x >= width -> ReticleDirectionButton.RIGHT
+            newOffset.y < 0 -> ReticleDirectionButton.UP
+            newOffset.y >= height -> ReticleDirectionButton.DOWN
+            else -> null
+        }
+
+        if (boundaryHit != null && inputMode == InputMode.KEYBOARD) {
+            reportBoundaryHit?.invoke(boundaryHit)
+            return
+        }
+
         super.updateBitmapPointerPosition(newOffset)
         updateHoveredColor(newOffset.x, newOffset.y)
         updateReticleDirection(newOffset)

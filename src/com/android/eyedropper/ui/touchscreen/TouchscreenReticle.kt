@@ -420,7 +420,6 @@ fun TouchscreenReticle(
                 val newPosition =
                     bitmapPointerPosition.convertArrowPressToBitmapPosition(
                         direction,
-                        bitmapSize,
                         keyMoveAmountPx * multiplier
                     )
                 viewModel.updateBitmapPointerPosition(newPosition, InputMode.TOUCHSCREEN)
@@ -1011,7 +1010,6 @@ private fun Offset.convertDragToBitmapPosition(
  */
 private fun Offset.convertArrowPressToBitmapPosition(
     direction: ReticleDirectionButton,
-    bitmapSize: IntSize,
     moveAmountPx: Int = 1,
 ): Offset {
     val bitmapOffset = when (direction) {
@@ -1020,11 +1018,7 @@ private fun Offset.convertArrowPressToBitmapPosition(
         ReticleDirectionButton.LEFT -> Offset(-moveAmountPx.toFloat(), 0f)
         ReticleDirectionButton.RIGHT -> Offset(moveAmountPx.toFloat(), 0f)
     }
-    val newBitmapPosition = this + bitmapOffset
-    return Offset(
-        newBitmapPosition.x.coerceIn(0f, (bitmapSize.width - 1).toFloat()),
-        newBitmapPosition.y.coerceIn(0f, (bitmapSize.height - 1).toFloat()),
-    )
+    return this + bitmapOffset
 }
 
 /**
