@@ -25,6 +25,7 @@ import com.android.eyedropper.ui.BaseEyeDropperViewModel
 import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
+import com.android.eyedropper.util.InputMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -45,48 +46,56 @@ import kotlinx.coroutines.flow.update
  */
 @HiltViewModel
 class TouchscreenViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle,
 ) : BaseEyeDropperViewModel(savedStateHandle) {
     private var _uiState = MutableStateFlow(TouchscreenReticleState())
     val uiState = _uiState.asStateFlow()
 
     private var reticleDimensions: ReticleDimensions? = null
 
-    /**
-     * The display with the cursor will display its reticle. Correctness is guaranteed by the fact
-     * that there can only be one pointer.
-     */
-    private var _hasCursor = MutableStateFlow(false)
-    val hasCursor = _hasCursor.asStateFlow()
+    private var currentInputMode: InputMode? = null
+
+    private var reportInputMode: ((InputMode) -> Unit)? = null
+    private var reportHasCursor: ((Boolean, Offset) -> Unit)? = null
 
     /**
      * Set initial reticle ring color.
      */
     fun initialize(
         bitmap: Bitmap,
-        cursorPosition: Offset?, // If null, then this display doesn't have the cursor
+        onInputModeChange: (InputMode) -> Unit,
+        onHasCursorChange: (Boolean, Offset) -> Unit,
         onColorSelected: (Int) -> Unit,
-        onSelectionCanceled: () -> Unit
+        onSelectionCanceled: () -> Unit,
     ) {
-        val isFirstInititialization = !isInitialized.value // store b/c super.init will set -> true
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
-        // If first init, initialize reticle to center. Else super.init wouldve restored already
-        if (isFirstInititialization && bitmapPointerPosition.value == Offset.Unspecified) {
-            val initialPosition = cursorPosition ?: Offset(bitmap.width / 2f, bitmap.height / 2f)
-            updateBitmapPointerPosition(initialPosition)
-            updateHoveredColor(initialPosition.x, initialPosition.y)
-        }
-        updateHasCursor(cursorPosition != null)
+        reportInputMode = onInputModeChange
+        reportHasCursor = onHasCursorChange
     }
 
-    override fun updateBitmapPointerPosition(newOffset: Offset) {
+    fun activate(position: Offset, inputMode: InputMode) {
+        updateBitmapPointerPosition(position, inputMode)
+        updateHoveredColor(position.x, position.y)
+        _uiState.update {
+            it.copy(showReticle = true)
+        }
+    }
+
+    fun deactivate() {
+        _uiState.update {
+            it.copy(showReticle = false)
+        }
+    }
+
+    fun updateBitmapPointerPosition(newOffset: Offset, inputMode: InputMode) {
         super.updateBitmapPointerPosition(newOffset)
         updateHoveredColor(newOffset.x, newOffset.y)
         updateReticleDirection(newOffset)
+        updateInputMode(inputMode)
     }
 
     fun updateDragging(isDragging: Boolean) {
-        _uiState.update { it.copy(isDragging = isDragging) }
+        _uiState.update { it.copy(isDragging = isDragging, showControls = !isDragging) }
     }
 
     fun updateHoveredColor(x: Float, y: Float) {
@@ -128,10 +137,12 @@ class TouchscreenViewModel @Inject constructor(
         val verticalBounds = getReticleTotalBounds(Offset.Zero, dimensions, ReticleDirection.TOP)
 
         // Define trigger regions based on reticle dimensions. A region with the width/height of the
-        // reticle is created along the edges of the reference bounds.
+        // reticle and control panel (UI element with the color hex code and buttons) is created
+        // along the edges of the reference bounds.
         val leftTrigger = referenceBounds.left + horizontalBounds.width
         val rightTrigger = referenceBounds.right - horizontalBounds.width
-        val topTrigger = referenceBounds.top + verticalBounds.height
+        val topTrigger = referenceBounds.top + verticalBounds.height +
+                dimensions.controlsHeightPx + dimensions.controlPanelVerticalOffsetPx
 
         val isLeft = handlePosition.x < leftTrigger
         val isRight = handlePosition.x > rightTrigger
@@ -148,7 +159,33 @@ class TouchscreenViewModel @Inject constructor(
         _uiState.update { it.copy(reticleDirection = newDirection) }
     }
 
-    fun updateHasCursor(hasCursor: Boolean) {
-        _hasCursor.value = hasCursor
+    fun updateHasCursor(hasCursor: Boolean, inputMode: InputMode, newPos: Offset) {
+        updateInputMode(inputMode)
+
+        checkNotNull(reportHasCursor).invoke(hasCursor, newPos)
+    }
+
+    fun updateInputMode(inputMode: InputMode) {
+        if (currentInputMode == inputMode) {
+            return
+        }
+        currentInputMode = inputMode
+        _uiState.update {
+            it.copy(
+                showControls = when (inputMode) {
+                    InputMode.POINTER -> false
+                    InputMode.KEYBOARD -> true
+                    InputMode.TOUCHSCREEN -> !it.isDragging
+                },
+                reticleStyle = when (inputMode) {
+                    InputMode.POINTER, InputMode.KEYBOARD -> ReticleStyle.Icon
+                    InputMode.TOUCHSCREEN -> ReticleStyle.Handle
+                },
+                showReticle = if (inputMode == InputMode.POINTER) it.showReticle else true,
+                inputMode = inputMode
+            )
+        }
+
+        checkNotNull(reportInputMode).invoke(inputMode)
     }
 }

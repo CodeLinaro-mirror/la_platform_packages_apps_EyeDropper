@@ -68,7 +68,7 @@ class MainActivity : Hilt_MainActivity() {
                     }
                 }
             serviceConnection = EyeDropperServiceConnection(
-                deferredScreenshotsMap, ::sendColor, ::onAbort
+                deferredScreenshotsMap, display.displayId, ::sendColor, ::onAbort
             )
 
             // Create Desktop UI service if doesn't exist, then bind
@@ -84,6 +84,11 @@ class MainActivity : Hilt_MainActivity() {
     override fun onStop() {
         Log.d(TAG, "onStop called")
         super.onStop()
+
+        // We decide to disconnect from the service here, so it doesn't make sense for us to remain
+        // even if we're here because this activity enters the background.
+        finish()
+
         val connection = checkNotNull(serviceConnection)
         if (!connection.isBound) return
         try {

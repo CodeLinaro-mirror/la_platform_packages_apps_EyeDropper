@@ -23,6 +23,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.eyedropper.ui.TestData
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.getReticleTotalBounds
+import com.android.eyedropper.util.InputMode
 import com.google.common.truth.Truth
 import org.junit.Before
 import org.junit.Test
@@ -30,6 +32,7 @@ import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 
 @RunWith(Enclosed::class)
 class TouchscreenViewModelTest {
@@ -47,8 +50,15 @@ class TouchscreenViewModelTest {
         fun setUp() {
             viewModel = TouchscreenViewModel(SavedStateHandle())
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, null, mock(), mock())
+            viewModel.initialize(
+                bitmap,
+                mock(),
+                mock(),
+                mock(),
+                mock()
+            )
             viewModel.setReticleDimensions(TestData.reticleDimensions)
+            viewModel.activate(Offset(500f, 500f), InputMode.TOUCHSCREEN)
         }
 
         @Test
@@ -81,6 +91,8 @@ class TouchscreenViewModelTest {
     class OtherTests {
         private lateinit var viewModel: TouchscreenViewModel
         private val savedStateHandle = SavedStateHandle()
+        private val mockOnInputModeChange = mock<(InputMode) -> Unit>()
+        private val mockOnHasCursorChange = mock<(Boolean, Offset) -> Unit>()
         private val mockOnColorSelected: (Int) -> Unit = mock()
         private val mockOnSelectionCanceled: () -> Unit = mock()
 
@@ -90,11 +102,63 @@ class TouchscreenViewModelTest {
         }
 
         @Test
+        fun testReticleHiddenByDefault() {
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+
+            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+        }
+
+        @Test
+        fun testActivate_showReticle() {
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(3f, 3f), InputMode.TOUCHSCREEN)
+
+            Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+        }
+
+        @Test
+        fun testDeactivate_hideReticle() {
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(3f, 3f), InputMode.TOUCHSCREEN)
+            viewModel.deactivate()
+
+            Truth.assertThat(viewModel.uiState.value.showReticle).isFalse()
+        }
+
+        @Test
         fun updateHoveredColor_validCoordinates_updatesColor() {
             val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
             val testColor = Color.RED
             bitmap.setPixel(5, 5, testColor)
-            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(5f, 5f), InputMode.TOUCHSCREEN)
 
             viewModel.updateHoveredColor(5f, 5f)
 
@@ -104,7 +168,14 @@ class TouchscreenViewModelTest {
         @Test
         fun updateHoveredColor_outOfBoundsCoordinates_doesNotCrash() {
             val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(5f, 5f), InputMode.TOUCHSCREEN)
 
             // These coordinates are out of bounds
             viewModel.updateHoveredColor(15f, 15f)
@@ -117,9 +188,17 @@ class TouchscreenViewModelTest {
         @Test
         fun setReticleDimensions_initializesAndEnablesDirectionUpdates() {
             val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
-            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(500f, 500f), InputMode.TOUCHSCREEN)
+
             // Given the pointer is moved to a corner BEFORE dimensions are set
-            viewModel.updateBitmapPointerPosition(Offset(100f, 100f))
+            viewModel.updateBitmapPointerPosition(Offset(100f, 100f), InputMode.TOUCHSCREEN)
 
             // The direction is NOT updated because dimensions are null
             Truth.assertThat(viewModel.uiState.value.reticleDirection)
@@ -133,7 +212,7 @@ class TouchscreenViewModelTest {
                 .isEqualTo(ReticleDirection.BOTTOM_RIGHT)
 
             // When the pointer is moved to another corner
-            viewModel.updateBitmapPointerPosition(Offset(900f, 100f))
+            viewModel.updateBitmapPointerPosition(Offset(900f, 100f), InputMode.TOUCHSCREEN)
 
             // Then the reticle direction is updated again
             Truth.assertThat(viewModel.uiState.value.reticleDirection)
@@ -141,47 +220,223 @@ class TouchscreenViewModelTest {
         }
 
         @Test
-        fun setReticleDimensions_withUnspecifiedPosition_doesNotUpdateDirection() {
-            viewModel.updateBitmapPointerPosition(Offset(100f, 100f))
-            // Given the view model is freshly created and not initialized
-            Truth.assertThat(viewModel.bitmapPointerPosition.value)
-                .isEqualTo(Offset.Unspecified)
-            Truth.assertThat(viewModel.uiState.value.reticleDirection)
-                .isEqualTo(ReticleDirection.TOP)
-
-            viewModel.setReticleDimensions(TestData.reticleDimensions)
-
-            // The reticle direction is NOT updated because the position is unspecified
-            Truth.assertThat(viewModel.uiState.value.reticleDirection)
-                .isEqualTo(ReticleDirection.TOP)
-        }
-
-        @Test
-        fun initialize_withCursorPosition_setsPositionToCursor() {
+        fun activate_setPositionAndInputMode_pointer() {
             val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
-            val cursorPosition = Offset(50f, 50f)
 
             viewModel.initialize(
                 bitmap,
-                cursorPosition,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
                 mockOnColorSelected,
                 mockOnSelectionCanceled
             )
+            viewModel.activate(Offset(40f, 40f), InputMode.POINTER)
 
-            Truth.assertThat(viewModel.hasCursor.value).isTrue()
-            Truth.assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(cursorPosition)
+            Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
+            Truth.assertThat(viewModel.bitmapPointerPosition.value)
+                .isEqualTo(Offset(40f, 40f))
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.POINTER)
         }
 
         @Test
-        fun initialize_withoutCursorPosition_setsPositionToCenter() {
+        fun activate_setPositionAndInputMode_touchscreen() {
             val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
 
-            viewModel.initialize(bitmap, null, mockOnColorSelected, mockOnSelectionCanceled)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(30f, 30f), InputMode.TOUCHSCREEN)
 
-            Truth.assertThat(viewModel.hasCursor.value).isFalse()
-            // Should default to center
+            Truth.assertThat(viewModel.uiState.value.showReticle).isTrue()
             Truth.assertThat(viewModel.bitmapPointerPosition.value)
-                .isEqualTo(Offset(50f, 50f))
+                .isEqualTo(Offset(30f, 30f))
+            Truth.assertThat(viewModel.uiState.value.inputMode).isEqualTo(InputMode.TOUCHSCREEN)
+        }
+
+        @Test
+        fun updateInputMode_pointer_updatesState() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.POINTER)
+
+            Truth.assertThat(viewModel.uiState.value.showControls).isFalse()
+            Truth.assertThat(viewModel.uiState.value.reticleStyle).isEqualTo(ReticleStyle.Icon)
+        }
+
+        @Test
+        fun updateInputMode_keyboard_updatesState() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.TOUCHSCREEN)
+
+            viewModel.updateInputMode(InputMode.KEYBOARD)
+
+            Truth.assertThat(viewModel.uiState.value.showControls).isTrue()
+            Truth.assertThat(viewModel.uiState.value.reticleStyle).isEqualTo(ReticleStyle.Icon)
+            verify(mockOnInputModeChange).invoke(InputMode.KEYBOARD)
+        }
+
+        @Test
+        fun updateInputMode_touchscreen_updatesState() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.POINTER)
+
+            viewModel.updateInputMode(InputMode.TOUCHSCREEN)
+
+            Truth.assertThat(viewModel.uiState.value.showControls).isTrue()
+            Truth.assertThat(viewModel.uiState.value.reticleStyle).isEqualTo(ReticleStyle.Handle)
+            verify(mockOnInputModeChange).invoke(InputMode.TOUCHSCREEN)
+        }
+
+        @Test
+        fun updateDragging_touchscreen_hidesControls() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.TOUCHSCREEN)
+
+            viewModel.updateDragging(true)
+            Truth.assertThat(viewModel.uiState.value.showControls).isFalse()
+
+            viewModel.updateDragging(false)
+            Truth.assertThat(viewModel.uiState.value.showControls).isTrue()
+        }
+
+        @Test
+        fun updateDragging_keyboard_hideControls() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.KEYBOARD)
+
+            Truth.assertThat(viewModel.uiState.value.showControls).isTrue()
+
+            viewModel.updateDragging(true)
+            Truth.assertThat(viewModel.uiState.value.showControls).isFalse()
+        }
+
+        @Test
+        fun updateHasCursor_updateCallback() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.TOUCHSCREEN)
+
+            val newPos = Offset(30f, 30f)
+            viewModel.updateHasCursor(false, InputMode.POINTER, newPos)
+            verify(mockOnHasCursorChange).invoke(false, newPos)
+
+            val newPos2 = Offset(40f, 40f)
+            viewModel.updateHasCursor(true, InputMode.POINTER, newPos2)
+            verify(mockOnHasCursorChange).invoke(true, newPos2)
+        }
+
+        @Test
+        fun updateBitmapPointerPosition_updatesAllState() {
+            val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+            val testColor = Color.BLUE
+            val x = 20
+            val y = 20
+            bitmap.setPixel(x, y, testColor)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(50f, 50f), InputMode.TOUCHSCREEN)
+            viewModel.setReticleDimensions(TestData.reticleDimensions)
+
+            val newPos = Offset(x.toFloat(), y.toFloat())
+            viewModel.updateBitmapPointerPosition(newPos, InputMode.KEYBOARD)
+
+            Truth.assertThat(viewModel.bitmapPointerPosition.value).isEqualTo(newPos)
+            Truth.assertThat(viewModel.uiState.value.hoveredColor).isEqualTo(testColor)
+            // Direction should update (assuming 20,20 is top left area)
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isNotEqualTo(ReticleDirection.TOP)
+            // Input mode update check
+            Truth.assertThat(viewModel.uiState.value.reticleStyle).isEqualTo(ReticleStyle.Icon)
+        }
+
+        @Test
+        fun updateReticleDirection_considersControlsHeight() {
+            val bitmap = Bitmap.createBitmap(1000, 1000, Bitmap.Config.ARGB_8888)
+            viewModel.initialize(
+                bitmap,
+                mockOnInputModeChange,
+                mockOnHasCursorChange,
+                mockOnColorSelected,
+                mockOnSelectionCanceled
+            )
+            viewModel.activate(Offset(500f, 500f), InputMode.TOUCHSCREEN)
+            viewModel.setReticleDimensions(TestData.reticleDimensions)
+
+            // Calculate the height of the reticle itself
+            val verticalBounds = getReticleTotalBounds(
+                Offset.Zero,
+                TestData.reticleDimensions,
+                ReticleDirection.TOP
+            )
+            val reticleHeight = verticalBounds.height
+
+            // Position just below the reticle height (would be safe if controls weren't considered)
+            // But with controls, this should trigger a rotation.
+            val testY = reticleHeight + 10f
+
+            // Ensure our test point is actually within the controls trigger zone
+            // Trigger = reticleHeight + controlsHeight + offset
+            // 10f should be < controlsHeight (which is 100f in TestData)
+            val controlsHeight = TestData.reticleDimensions.controlsHeightPx
+            Truth.assertThat(testY).isLessThan(reticleHeight + controlsHeight)
+
+            // Place it in the horizontal center to avoid left/right triggers
+            val testX = 500f
+
+            viewModel.updateReticleDirection(Offset(testX, testY))
+
+            // It should rotate away from TOP because of the controls
+            Truth.assertThat(viewModel.uiState.value.reticleDirection)
+                .isEqualTo(ReticleDirection.BOTTOM_LEFT)
         }
     }
 }

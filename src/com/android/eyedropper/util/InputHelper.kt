@@ -19,9 +19,23 @@ package com.android.eyedropper.util
 import android.hardware.input.InputManager
 import android.os.Handler
 import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/**
+ * Represents the current method of user interaction to dynamically adjust the EyeDropper UI
+ *
+ * For example, it influences:
+ *  - The visual style of the reticle (e.g., handle for TOUCHSCREEN, icon for POINTER).
+ *  - The visibility of on-screen controls like Apply/Cancel buttons (e.g., hidden for POINTER).
+ */
+enum class InputMode {
+    POINTER,
+    KEYBOARD,
+    TOUCHSCREEN
+}
 
 @Singleton // Match scope of InputManager
 class InputHelper @Inject constructor(
@@ -78,3 +92,22 @@ class InputHelper @Inject constructor(
         return null
     }
 }
+
+fun getInputModeFromSource(source: Int): InputMode? {
+    return if ((source and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE ||
+        (source and InputDevice.SOURCE_TOUCHPAD) == InputDevice.SOURCE_TOUCHPAD
+    ) {
+        InputMode.POINTER
+    } else if ((source and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD) {
+        InputMode.KEYBOARD
+    } else if ((source and InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) {
+        InputMode.TOUCHSCREEN
+    } else {
+        null
+    }
+}
+
+fun getInputMode(event: MotionEvent?): InputMode? {
+    return event?.let { getInputModeFromSource(it.source) }
+}
+

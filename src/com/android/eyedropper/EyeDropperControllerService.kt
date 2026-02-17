@@ -25,9 +25,13 @@ import android.os.IBinder
 import android.util.Log
 import android.view.WindowManager
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
 import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
@@ -48,10 +52,11 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
-import com.android.eyedropper.ui.desktop.DesktopSelectColorOverlay
-import com.android.eyedropper.ui.touchscreen.ScreenshotWithReticle
+import com.android.eyedropper.ui.touchscreen.ActiveDisplayTracker
+import com.android.eyedropper.ui.touchscreen.TouchscreenReticle
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
 import com.android.eyedropper.util.InputHelper
+import com.android.eyedropper.util.InputMode
 import com.android.eyedropper.util.WindowHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -89,7 +94,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     @Inject lateinit var displayListener: DesktopDisplayListener
     @Inject lateinit var displayManager: DisplayManager
 
-    private var abortMainActivityCallback: (() -> Unit)? = null // needed for onConfigChanged
+    private var onAbort: (() -> Unit)? = null
     private var hasOverlayShown = false // "Overlay" refers to all overlays across all displays
 
     private lateinit var displayIds: Set<Int>
@@ -97,6 +102,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
     @VisibleForTesting
     val displayIdToDisplayComponentsMap: MutableMap<Int, DisplayComponents> = mutableMapOf()
+
+    private lateinit var activeDisplayTracker: ActiveDisplayTracker
 
     /**
      * ViewModelStoreOwner/SavedStateRegistryOwner implementations required for LifecycleService.
@@ -152,7 +159,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         Log.d(TAG, "onConfigurationChanged called, newConfig: $newConfig")
-        abortMainActivityCallback?.invoke()
+        onAbort?.invoke()
     }
 
     override fun onDestroy() {
@@ -170,10 +177,15 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
      * only set through the LocalBinder after onCreate() is already called. This service shouldn't
      * obtain its own set of `displayIds` to ensure against inconsistent states.
      */
-    override fun showUiOverlay(onSelectColor: (Int) -> Unit, onAbort: () -> Unit) {
+    override fun showUiOverlay(
+        mainActivityDisplayId: Int,
+        onSelectColor: (Int) -> Unit,
+        onAbort: () -> Unit
+    ) {
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, showUiOverlay called")
         if (hasOverlayShown) return
         hasOverlayShown = true
+        this.onAbort = onAbort
 
         val isDesktopMode = inputHelper.isDesktopMode()
 
@@ -198,19 +210,17 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
             throw RuntimeException("Desktop mode finds no cursors present.")
         }
 
+        val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
+        activeDisplayTracker = ActiveDisplayTracker(
+            displayIdToDisplayComponentsMap, cursorInfo, mainActivityDisplayId, initialInputMode
+        )
         displayIds.forEach { displayId ->
             setupDisplayComponents(displayId)
-
-            val cursorPosition = cursorInfo?.let { (displayWithCursorId, pos) ->
-                pos.takeIf { displayWithCursorId == displayId }
-            }
 
             setupViewResources(
                 displayId,
                 wrappedOnSelectColor,
                 wrappedOnAbort,
-                cursorPosition = cursorPosition,
-                isDesktopMode
             )
         }
 
@@ -226,6 +236,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         Log.d(TAG, "hasOverlayShown = $hasOverlayShown, removeUIOverlay called")
         if (!hasOverlayShown) return
         hasOverlayShown = false
+        onAbort = null
 
         displayIds.forEach { displayId -> teardownViewResources(displayId) }
 
@@ -267,8 +278,6 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         displayId: Int,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
-        cursorPosition: Offset? = null,
-        isDesktopMode: Boolean
     ) {
         Log.d(TAG, "Initializing overlay view for display $displayId...")
 
@@ -282,21 +291,27 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
             viewModel.initialize(
                 screenshotBitmap,
-                cursorPosition,
+                { inputMode: InputMode -> activeDisplayTracker.updateInputMode(inputMode) },
+                { hasCursor: Boolean, newPos: Offset ->
+                    activeDisplayTracker.updateDisplayHasCursor(displayId, hasCursor, newPos)
+                },
                 onColorSelected,
                 onSelectionCanceled
             )
+            activeDisplayTracker.onViewModelInitialized(displayId)
 
             try {
                 selectColorView.setContent {
-                    if (isDesktopMode) {
-                        DesktopSelectColorOverlay(displayComponent.touchscreenViewModel)
+                    val context = LocalContext.current
+                    val colorScheme = if (isSystemInDarkTheme()) {
+                        dynamicDarkColorScheme(context)
                     } else {
-                        MaterialTheme {
-                            ScreenshotWithReticle(
-                                viewModel = displayComponent.touchscreenViewModel
-                            )
-                        }
+                        dynamicLightColorScheme(context)
+                    }
+                    MaterialTheme(colorScheme = colorScheme) {
+                        TouchscreenReticle(
+                            viewModel = displayComponent.touchscreenViewModel
+                        )
                     }
                 }
                 windowHelper.addFocusedTransparentOverlay(windowManager, selectColorView)

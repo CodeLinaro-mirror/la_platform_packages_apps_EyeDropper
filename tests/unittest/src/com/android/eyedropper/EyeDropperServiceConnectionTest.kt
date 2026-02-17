@@ -29,7 +29,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 
@@ -58,11 +57,13 @@ class EyeDropperServiceConnectionTest {
 
     private val componentName = ComponentName("com.android.eyedropper", "EyeDropperController")
 
+    private val displayId = 1
+
     @Before
     fun setUp() {
         hiltRule.inject()
         serviceConnection = EyeDropperServiceConnection(
-            mockDeferredScreenshotsMap, mockOnSelectColor, mockOnAbort)
+            mockDeferredScreenshotsMap, displayId, mockOnSelectColor, mockOnAbort)
     }
 
     @Test
@@ -77,7 +78,7 @@ class EyeDropperServiceConnectionTest {
         serviceConnection.onServiceConnected(componentName, mockIBinder)
 
         verify(mockBinder).getService()
-        verify(mockEyeDropperController).showUiOverlay(eq(mockOnSelectColor), eq(mockOnAbort))
+        verify(mockEyeDropperController).showUiOverlay(displayId, mockOnSelectColor, mockOnAbort)
         assertThat(serviceConnection.isBound).isTrue()
     }
 

@@ -17,6 +17,7 @@
 package com.android.eyedropper
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -134,7 +135,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -156,7 +157,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -174,7 +175,7 @@ class EyeDropperControllerServiceTest {
 
         assertThrows(RuntimeException::class.java) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                service.showUiOverlay(onSelectColor, onAbort)
+                service.showUiOverlay(displayId, onSelectColor, onAbort)
             }
         }
     }
@@ -189,7 +190,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -204,7 +205,7 @@ class EyeDropperControllerServiceTest {
         val onSelectColor: (Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -223,7 +224,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -238,5 +239,51 @@ class EyeDropperControllerServiceTest {
         verify(mockWindowHelper).removeView(any<WindowManager>(), any<ComposeView>())
         verify(mockInputHelper).unregisterInputDeviceListener(mockInputDeviceListener)
         verify(onAbort).invoke()
+    }
+
+    @Test
+    fun showUiOverlay_darkMode_addsView() {
+        val mockDisplay = context.getSystemService(
+            DisplayManager::class.java
+        ).getDisplay(displayId)
+
+        // 1. Create the base window context
+        val baseWindowContext = context.createDisplayContext(mockDisplay)
+            .createWindowContext(WindowManager.LayoutParams.TYPE_SCREENSHOT, null)
+
+        // 2. Create a configuration with Dark Mode
+        val darkConfig = Configuration(baseWindowContext.resources.configuration)
+        darkConfig.uiMode = Configuration.UI_MODE_NIGHT_YES
+
+        // 3. Create a configuration context from the window context
+        val darkWindowContext = baseWindowContext.createConfigurationContext(darkConfig)
+
+        val mockWindowManager = darkWindowContext.getSystemService(WindowManager::class.java)
+
+        // Re-stub mockWindowHelper to return the dark window context
+        mockWindowHelper.stub {
+            on { getWindowContext(any(), any()) } doReturn darkWindowContext
+            on { getWindowManager(any()) } doReturn mockWindowManager
+        }
+
+        val onSelectColor: (Int) -> Unit = mock()
+        val onAbort: () -> Unit = mock()
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
+        }
+        composeTestRule.waitForIdle()
+
+        val viewCaptor = argumentCaptor<View>()
+        verify(
+            mockWindowHelper
+        ).addFocusedTransparentOverlay(any<WindowManager>(), viewCaptor.capture())
+
+        val capturedView = viewCaptor.firstValue
+        assertThat(capturedView).isInstanceOf(ComposeView::class.java)
+
+        val currentNightMode = capturedView.context.resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK
+        assertThat(currentNightMode).isEqualTo(Configuration.UI_MODE_NIGHT_YES)
     }
 }

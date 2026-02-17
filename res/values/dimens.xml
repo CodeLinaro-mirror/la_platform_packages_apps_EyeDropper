@@ -15,9 +15,6 @@
   ~ limitations under the License.
   -->
 <resources>
-    <!-- Desktop reticle -->
-    <dimen name="reticle_size">100dp</dimen>
-
     <!-- Touchscreen Reticle, copied from Accessibility Scanner Color Picker -->
     <dimen name="reticle_magnify_view_background_width">136dp</dimen>
     <dimen name="reticle_background_large_corner_radius">80dp</dimen>
@@ -32,23 +29,29 @@
     <dimen name="reticle_magnify_view_outer_ring_width">23dp</dimen>
 
     <dimen name="reticle_handle_size">40dp</dimen>
+    <dimen name="reticle_handle_icon_size">22dp</dimen>
     <dimen name="reticle_handle_stroke_width">4dp</dimen>
     <dimen name="reticle_handle_view_margin_top">8dp</dimen>
 
-    <dimen name="control_panel_vertical_offset">28dp</dimen>
+    <dimen name="reticle_shadow_radius">8dp</dimen>
+    <dimen name="reticle_shadow_dy">4dp</dimen>
+
+    <dimen name="control_panel_vertical_offset">10dp</dimen>
     <dimen name="controls_width">174dp</dimen>
     <dimen name="controls_height">48dp</dimen>
     <dimen name="controls_corner_radius">100dp</dimen>
-    <dimen name="controls_text_width">62dp</dimen>
-    <dimen name="controls_text_height">20dp</dimen>
+    <dimen name="controls_shadow_elevation">8dp</dimen>
     <dimen name="controls_spacer_width_small">8dp</dimen>
-    <dimen name="controls_spacer_width_large">16dp</dimen>
-    <dimen name="controls_icon_button_size">32dp</dimen>
+    <dimen name="controls_padding_large">16dp</dimen>
+    <dimen name="controls_padding_small">4dp</dimen>
+    <dimen name="controls_icon_button_size">40dp</dimen>
+    <dimen name="controls_icon_size">20dp</dimen>
 
-    <dimen name="static_title_small_size">14sp</dimen>
-    <dimen name="static_title_small_line_height">20sp</dimen>
-
-    <dimen name="icon_button_size">48dp</dimen>
+    <dimen name="icon_button_size">32dp</dimen>
     <dimen name="icon_size">24dp</dimen>
 
+    <dimen name="focus_ring_stroke_width">3dp</dimen>
+    <dimen name="focus_ring_inset">2dp</dimen>
+
+    <dimen name="additional_outline_width">1dp</dimen>
 </resources>

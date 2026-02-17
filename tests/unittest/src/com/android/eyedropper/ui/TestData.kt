@@ -25,6 +25,7 @@ object TestData {
         reticleRingWidthPx = 10f,
         reticleInnerCircleSizePx = 50f,
         controlPanelVerticalOffsetPx = 15f,
+        controlsHeightPx = 100f,
         reticleBackgroundWidthPx = 200f,
         reticleBackgroundLargeCornerRadius = 80f,
         reticleBackgroundSmallCornerRadius = 20f,
@@ -33,5 +34,9 @@ object TestData {
         reticleCenterPixelHighlightCornerRadius = 2f,
         reticleCenterPixelHighlightStrokeWidth = 4f,
         reticleHandleStrokeWidth = 4f,
+        reticleHandleIconSizePx = 50f,
+        reticleShadowRadiusPx = 8f,
+        reticleShadowDyPx = 4f,
+        additionalOutlineWidthPx = 1f,
     )
 }
