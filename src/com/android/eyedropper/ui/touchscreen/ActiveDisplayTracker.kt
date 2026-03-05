@@ -17,8 +17,12 @@
 package com.android.eyedropper.ui.touchscreen
 
 import android.view.Display
+import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import com.android.eyedropper.DisplayComponents
+import com.android.eyedropper.ui.utils.DisplayTopologyHelper
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
+import com.android.eyedropper.ui.utils.TopologyResult
 import com.android.eyedropper.util.InputMode
 
 class ActiveDisplayTracker(
@@ -26,6 +30,7 @@ class ActiveDisplayTracker(
     private val initialCursorPosition: Pair<Int, Offset>?,
     private val mainActivityDisplay: Int,
     private var inputMode: InputMode,
+    private val displayTopologyHelper: DisplayTopologyHelper,
 ) {
     private var activeDisplayId = Display.INVALID_DISPLAY
 
@@ -59,6 +64,54 @@ class ActiveDisplayTracker(
             activateDisplay(displayId, newPos)
         } else {
             deactivateDisplay(displayId)
+        }
+    }
+
+    /**
+     * Centralized key event dispatching.
+     *
+     * If the event originated from the currently active display, we return false. This tells the
+     * calling View to proceed with its normal dispatching chain (passing the event to Compose,
+     * handling focus navigation, etc.).
+     *
+     * If the event came from a different display (e.g. keyboard focus is on Display 1, but user is
+     * controlling Display 2), we forward the event to the active view.
+     *
+     * @return true if the event was consumed (handled), false otherwise.
+     */
+    fun dispatchKeyEvent(event: KeyEvent, sourceDisplayId: Int): Boolean {
+        if (activeDisplayId == Display.INVALID_DISPLAY || sourceDisplayId == activeDisplayId) {
+            return false
+        }
+
+        val components = displayIdToDisplayComponentsMapping[activeDisplayId] ?: return false
+        return components.selectColorView.dispatchKeyEvent(event)
+    }
+
+    fun handleBoundaryHit(sourceDisplayId: Int, direction: ReticleDirectionButton) {
+        val sourceComponents = displayIdToDisplayComponentsMapping[sourceDisplayId] ?: return
+        val currentPos = sourceComponents.touchscreenViewModel.bitmapPointerPosition.value
+
+        var targetDisplayId = Display.INVALID_DISPLAY
+        var targetPos = Offset.Unspecified
+
+        val topologyResult = displayTopologyHelper.findAdjacentDisplay(
+            sourceDisplayId, direction, currentPos, displayIdToDisplayComponentsMapping
+        )
+
+        when (topologyResult) {
+            is TopologyResult.Found -> {
+                targetDisplayId = topologyResult.displayId
+                targetPos = topologyResult.position
+            }
+            is TopologyResult.WallHit,
+            is TopologyResult.Unavailable -> {
+                return
+            }
+        }
+
+        if (targetDisplayId != Display.INVALID_DISPLAY) {
+            activateDisplay(targetDisplayId, targetPos)
         }
     }
 

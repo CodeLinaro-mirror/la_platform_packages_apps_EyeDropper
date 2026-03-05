@@ -87,6 +87,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @RunWith(Enclosed::class)
 class TouchscreenReticleTest {
@@ -831,6 +832,52 @@ class TouchscreenReticleTest {
             assertThat(newApplyBtnBounds.top.value).isWithin(tolerance.value)
                 .of((initialApplyBtnBounds.top + deltaDp).value)
         }
+
+        @Test
+        fun touchscreenReticle_onDispatchKeyEvent_consumed_stopsPropagation() {
+            val onDispatchKeyEvent = mock<(android.view.KeyEvent) -> Boolean>()
+            doReturn(true).whenever(onDispatchKeyEvent).invoke(any())
+
+            composeTestRule.setContent {
+                TouchscreenReticle(
+                    viewModel = mockViewModel,
+                    onDispatchKeyEvent = onDispatchKeyEvent
+                )
+            }
+
+            // Perform key input on the canvas (where onPreviewKeyEvent is attached)
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.DirectionUp) }
+
+            // Verify onDispatchKeyEvent was called
+            verify(onDispatchKeyEvent, atLeastOnce()).invoke(any())
+
+            // Verify propagation stopped (ViewModel NOT updated for local move)
+            verify(mockViewModel, never()).updateBitmapPointerPosition(anyOffset(), any())
+        }
+
+        @Test
+        fun touchscreenReticle_onDispatchKeyEvent_notConsumed_propagates() {
+            val onDispatchKeyEvent = mock<(android.view.KeyEvent) -> Boolean>()
+            doReturn(false).whenever(onDispatchKeyEvent).invoke(any())
+
+            composeTestRule.setContent {
+                TouchscreenReticle(
+                    viewModel = mockViewModel,
+                    onDispatchKeyEvent = onDispatchKeyEvent
+                )
+            }
+
+            // Perform key input
+            composeTestRule.onNodeWithTag(TouchscreenReticleTestTags.CANVAS)
+                .performKeyInput { pressKey(Key.DirectionUp) }
+
+            // Verify onDispatchKeyEvent was called
+            verify(onDispatchKeyEvent, atLeastOnce()).invoke(any())
+
+            // Verify propagation continued (ViewModel IS updated for local move)
+            verify(mockViewModel).updateBitmapPointerPosition(anyOffset(), any())
+        }
     }
 
     @RunWith(Parameterized::class)
@@ -918,24 +965,29 @@ class TouchscreenReticleTest {
                         center.copy(x = center.x + LONG_PRESS_MOVE_PX)
                     ),
                     // Boundary conditions
-                    TestParams(TouchscreenReticleTestTags.UP_BUTTON, topEdge, topEdge, topEdge),
+                    TestParams(
+                        TouchscreenReticleTestTags.UP_BUTTON,
+                        topEdge,
+                        topEdge.copy(y = -1f),
+                        topEdge.copy(y = -LONG_PRESS_MOVE_PX.toFloat())
+                    ),
                     TestParams(
                         TouchscreenReticleTestTags.DOWN_BUTTON,
                         bottomEdge,
-                        bottomEdge,
-                        bottomEdge
+                        bottomEdge.copy(y = 1000f),
+                        bottomEdge.copy(y = 999f + LONG_PRESS_MOVE_PX)
                     ),
                     TestParams(
                         TouchscreenReticleTestTags.LEFT_BUTTON,
                         leftEdge,
-                        leftEdge,
-                        leftEdge
+                        leftEdge.copy(x = -1f),
+                        leftEdge.copy(x = -LONG_PRESS_MOVE_PX.toFloat())
                     ),
                     TestParams(
                         TouchscreenReticleTestTags.RIGHT_BUTTON,
                         rightEdge,
-                        rightEdge,
-                        rightEdge
+                        rightEdge.copy(x = 1000f),
+                        rightEdge.copy(x = 999f + LONG_PRESS_MOVE_PX)
                     )
                 )
             }

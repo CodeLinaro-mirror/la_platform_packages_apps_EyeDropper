@@ -23,6 +23,7 @@ import android.hardware.display.DisplayManager
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -54,7 +55,9 @@ import com.android.eyedropper.desktop.DesktopDisplayListener
 import com.android.eyedropper.desktop.DesktopInputDeviceListener
 import com.android.eyedropper.ui.touchscreen.ActiveDisplayTracker
 import com.android.eyedropper.ui.touchscreen.TouchscreenReticle
+import com.android.eyedropper.ui.utils.DisplayTopologyHelper
 import com.android.eyedropper.ui.touchscreen.TouchscreenViewModel
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.InputMode
 import com.android.eyedropper.util.WindowHelper
@@ -93,6 +96,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     @Inject lateinit var inputDeviceListener: DesktopInputDeviceListener
     @Inject lateinit var displayListener: DesktopDisplayListener
     @Inject lateinit var displayManager: DisplayManager
+    @Inject lateinit var displayTopologyHelper: DisplayTopologyHelper
 
     private var onAbort: (() -> Unit)? = null
     private var hasOverlayShown = false // "Overlay" refers to all overlays across all displays
@@ -212,7 +216,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
 
         val initialInputMode = if (isDesktopMode) InputMode.POINTER else InputMode.TOUCHSCREEN
         activeDisplayTracker = ActiveDisplayTracker(
-            displayIdToDisplayComponentsMap, cursorInfo, mainActivityDisplayId, initialInputMode
+            displayIdToDisplayComponentsMap, cursorInfo, mainActivityDisplayId, initialInputMode,
+            displayTopologyHelper
         )
         displayIds.forEach { displayId ->
             setupDisplayComponents(displayId)
@@ -295,6 +300,9 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                 { hasCursor: Boolean, newPos: Offset ->
                     activeDisplayTracker.updateDisplayHasCursor(displayId, hasCursor, newPos)
                 },
+                { direction: ReticleDirectionButton ->
+                    activeDisplayTracker.handleBoundaryHit(displayId, direction)
+                },
                 onColorSelected,
                 onSelectionCanceled
             )
@@ -310,7 +318,13 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                     }
                     MaterialTheme(colorScheme = colorScheme) {
                         TouchscreenReticle(
-                            viewModel = displayComponent.touchscreenViewModel
+                            viewModel = displayComponent.touchscreenViewModel,
+                            onDispatchKeyEvent = { event ->
+                                activeDisplayTracker.dispatchKeyEvent(
+                                    event,
+                                    displayId
+                                )
+                            }
                         )
                     }
                 }
