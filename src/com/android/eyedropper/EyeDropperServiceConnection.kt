@@ -35,6 +35,7 @@ import kotlinx.coroutines.Deferred
  */
 class EyeDropperServiceConnection(
     private val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>>,
+    private val mainActivityDisplayId: Int,
     private val onSelectColor: (Int) -> Unit,
     private val onAbort: () -> Unit,
 ) : ServiceConnection {
@@ -47,7 +48,7 @@ class EyeDropperServiceConnection(
         Log.d("EyeDropperConnection", "onServiceConnected called")
         eyeDropperController = (service as EyeDropperControllerService.LocalBinder).getService()
         eyeDropperController.displayIdToDeferredScreenshotMap = deferredScreenshotsMap
-        eyeDropperController.showUiOverlay(onSelectColor, onAbort)
+        eyeDropperController.showUiOverlay(mainActivityDisplayId, onSelectColor, onAbort)
         isBound = true // Set in here instead of after call b/c async
     }
 

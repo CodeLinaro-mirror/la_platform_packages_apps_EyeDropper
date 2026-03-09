@@ -18,9 +18,11 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="6485689561000974154">"Pipette"</string>
     <string name="color_picker_cancel_button_text" msgid="4117678766375878116">"Avbryt"</string>
-    <string name="color_picker_apply_button_text" msgid="6938973276178624128">"Bruk"</string>
-    <string name="color_picker_move_up_button_text" msgid="277047984049078825">"Opp"</string>
-    <string name="color_picker_move_down_button_text" msgid="2980968026394908307">"Ned"</string>
-    <string name="color_picker_move_left_button_text" msgid="5354096510621766891">"Venstre"</string>
-    <string name="color_picker_move_right_button_text" msgid="3811019276376031699">"Høyre"</string>
+    <string name="color_picker_apply_button_text" msgid="7289386335519026969">"Bekreft"</string>
+    <string name="color_picker_move_up_button_text" msgid="2311395173938120878">"Flytt én piksel opp"</string>
+    <string name="color_picker_move_down_button_text" msgid="1122879554247439475">"Flytt én piksel ned"</string>
+    <string name="color_picker_move_left_button_text" msgid="5045311859056666668">"Flytt én piksel til venstre"</string>
+    <string name="color_picker_move_right_button_text" msgid="8386677740458498528">"Flytt én piksel til høyre"</string>
+    <string name="color_picker_selected_color_description" msgid="2002028496069821449">"Farge <xliff:g id="COLOR_HEX">%1$s</xliff:g>"</string>
+    <string name="color_picker_description" msgid="4766216513059803408">"Fargevelger"</string>
 </resources>

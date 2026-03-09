@@ -68,7 +68,7 @@ class MainActivity : Hilt_MainActivity() {
                     }
                 }
             serviceConnection = EyeDropperServiceConnection(
-                deferredScreenshotsMap, ::sendColor, ::onAbort
+                deferredScreenshotsMap, display.displayId, ::sendColor, ::onAbort
             )
 
             // Create Desktop UI service if doesn't exist, then bind

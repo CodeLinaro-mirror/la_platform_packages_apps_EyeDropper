@@ -18,9 +18,11 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="6485689561000974154">"EyeDropper"</string>
     <string name="color_picker_cancel_button_text" msgid="4117678766375878116">"ବାତିଲ କରନ୍ତୁ"</string>
-    <string name="color_picker_apply_button_text" msgid="6938973276178624128">"ଲାଗୁ କରନ୍ତୁ"</string>
-    <string name="color_picker_move_up_button_text" msgid="277047984049078825">"ଉପର"</string>
-    <string name="color_picker_move_down_button_text" msgid="2980968026394908307">"ତଳ"</string>
-    <string name="color_picker_move_left_button_text" msgid="5354096510621766891">"ବାମ"</string>
-    <string name="color_picker_move_right_button_text" msgid="3811019276376031699">"ଡାହାଣ"</string>
+    <string name="color_picker_apply_button_text" msgid="7289386335519026969">"ସୁନିଶ୍ଚିତ କରନ୍ତୁ"</string>
+    <string name="color_picker_move_up_button_text" msgid="2311395173938120878">"ଗୋଟିଏ ପିକ୍ସେଲ ଉପରକୁ ମୁଭ କରନ୍ତୁ"</string>
+    <string name="color_picker_move_down_button_text" msgid="1122879554247439475">"ଗୋଟିଏ ପିକ୍ସେଲ ତଳକୁ ମୁଭ କରନ୍ତୁ"</string>
+    <string name="color_picker_move_left_button_text" msgid="5045311859056666668">"ଗୋଟିଏ ପିକ୍ସେଲ ବାମକୁ ମୁଭ କରନ୍ତୁ"</string>
+    <string name="color_picker_move_right_button_text" msgid="8386677740458498528">"ଗୋଟିଏ ପିକ୍ସେଲ ଡାହାଣକୁ ମୁଭ କରନ୍ତୁ"</string>
+    <string name="color_picker_selected_color_description" msgid="2002028496069821449">"ରଙ୍ଗ <xliff:g id="COLOR_HEX">%1$s</xliff:g>"</string>
+    <string name="color_picker_description" msgid="4766216513059803408">"ରଙ୍ଗ ପିକର"</string>
 </resources>

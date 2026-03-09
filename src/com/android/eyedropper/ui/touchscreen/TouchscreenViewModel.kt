@@ -18,13 +18,13 @@ package com.android.eyedropper.ui.touchscreen
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.view.Display
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.SavedStateHandle
 import com.android.eyedropper.ui.BaseEyeDropperViewModel
 import com.android.eyedropper.ui.utils.ReticleDimensions
 import com.android.eyedropper.ui.utils.ReticleDirection
+import com.android.eyedropper.ui.utils.ReticleDirectionButton
 import com.android.eyedropper.ui.utils.getReticleTotalBounds
 import com.android.eyedropper.util.InputMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,34 +53,61 @@ class TouchscreenViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     private var reticleDimensions: ReticleDimensions? = null
-    private var isCursorOnDisplay: (() -> Boolean)? = null
 
     private var currentInputMode: InputMode? = null
+
+    private var reportInputMode: ((InputMode) -> Unit)? = null
+    private var reportHasCursor: ((Boolean, Offset) -> Unit)? = null
+    private var reportBoundaryHit: ((ReticleDirectionButton) -> Unit)? = null
 
     /**
      * Set initial reticle ring color.
      */
     fun initialize(
         bitmap: Bitmap,
-        cursorPosition: Offset?, // If null, then this display doesn't have the cursor
-        initialInputMode: InputMode,
+        onInputModeChange: (InputMode) -> Unit,
+        onHasCursorChange: (Boolean, Offset) -> Unit,
+        onBoundaryHit: (ReticleDirectionButton) -> Unit,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
-        isCursorOnDisplay: () -> Boolean,
     ) {
-        this.isCursorOnDisplay = isCursorOnDisplay
-        val isFirstInititialization = !isInitialized.value // store b/c super.init will set -> true
         super.initialize(bitmap, onColorSelected, onSelectionCanceled)
-        // If first init, initialize reticle to center. Else super.init wouldve restored already
-        if (isFirstInititialization && bitmapPointerPosition.value == Offset.Unspecified) {
-            val initialPosition = cursorPosition ?: Offset(bitmap.width / 2f, bitmap.height / 2f)
-            updateBitmapPointerPosition(initialPosition, initialInputMode)
-            updateHoveredColor(initialPosition.x, initialPosition.y)
+        reportInputMode = onInputModeChange
+        reportHasCursor = onHasCursorChange
+        reportBoundaryHit = onBoundaryHit
+    }
+
+    fun activate(position: Offset, inputMode: InputMode) {
+        updateBitmapPointerPosition(position, inputMode)
+        updateHoveredColor(position.x, position.y)
+        _uiState.update {
+            it.copy(showReticle = true)
         }
-        updateHasCursor(cursorPosition != null, initialInputMode)
+    }
+
+    fun deactivate() {
+        _uiState.update {
+            it.copy(showReticle = false)
+        }
     }
 
     fun updateBitmapPointerPosition(newOffset: Offset, inputMode: InputMode) {
+        val width = androidBitmap?.width ?: return
+        val height = androidBitmap?.height ?: return
+
+        val boundaryHit = when {
+            newOffset.x < 0 -> ReticleDirectionButton.LEFT
+            newOffset.x >= width -> ReticleDirectionButton.RIGHT
+            newOffset.y < 0 -> ReticleDirectionButton.UP
+            newOffset.y >= height -> ReticleDirectionButton.DOWN
+            else -> null
+        }
+
+        if (boundaryHit != null && inputMode == InputMode.KEYBOARD) {
+            reportBoundaryHit?.invoke(boundaryHit)
+            return
+        }
+
         super.updateBitmapPointerPosition(newOffset)
         updateHoveredColor(newOffset.x, newOffset.y)
         updateReticleDirection(newOffset)
@@ -152,36 +179,33 @@ class TouchscreenViewModel @Inject constructor(
         _uiState.update { it.copy(reticleDirection = newDirection) }
     }
 
-    fun updateHasCursor(hasCursor: Boolean, inputMode: InputMode) {
+    fun updateHasCursor(hasCursor: Boolean, inputMode: InputMode, newPos: Offset) {
         updateInputMode(inputMode)
-        var shouldShow = if (inputMode == InputMode.POINTER) hasCursor else true
 
-        if (inputMode == InputMode.POINTER && !shouldShow) {
-            if (isCursorOnDisplay?.invoke() == true) {
-                shouldShow = true
-            }
-        }
-        _uiState.update { it.copy(showReticle = shouldShow) }
+        checkNotNull(reportHasCursor).invoke(hasCursor, newPos)
     }
 
     fun updateInputMode(inputMode: InputMode) {
-        if (currentInputMode != inputMode) {
-            currentInputMode = inputMode
-            _uiState.update {
-                it.copy(
-                    showControls = when (inputMode) {
-                        InputMode.POINTER -> false
-                        InputMode.KEYBOARD -> true
-                        InputMode.TOUCHSCREEN -> !it.isDragging
-                    },
-                    reticleStyle = when (inputMode) {
-                        InputMode.POINTER, InputMode.KEYBOARD -> ReticleStyle.Icon
-                        InputMode.TOUCHSCREEN -> ReticleStyle.Handle
-                    },
-                    showReticle = if (inputMode == InputMode.POINTER) it.showReticle else true,
-                    inputMode = inputMode
-                )
-            }
+        if (currentInputMode == inputMode) {
+            return
         }
+        currentInputMode = inputMode
+        _uiState.update {
+            it.copy(
+                showControls = when (inputMode) {
+                    InputMode.POINTER -> false
+                    InputMode.KEYBOARD -> true
+                    InputMode.TOUCHSCREEN -> !it.isDragging
+                },
+                reticleStyle = when (inputMode) {
+                    InputMode.POINTER, InputMode.KEYBOARD -> ReticleStyle.Icon
+                    InputMode.TOUCHSCREEN -> ReticleStyle.Handle
+                },
+                showReticle = if (inputMode == InputMode.POINTER) it.showReticle else true,
+                inputMode = inputMode
+            )
+        }
+
+        checkNotNull(reportInputMode).invoke(inputMode)
     }
 }

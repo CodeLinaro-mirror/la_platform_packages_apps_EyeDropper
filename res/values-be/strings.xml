@@ -18,9 +18,11 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="app_name" msgid="6485689561000974154">"Піпетка"</string>
     <string name="color_picker_cancel_button_text" msgid="4117678766375878116">"Скасаваць"</string>
-    <string name="color_picker_apply_button_text" msgid="6938973276178624128">"Прымяніць"</string>
-    <string name="color_picker_move_up_button_text" msgid="277047984049078825">"Уверх"</string>
-    <string name="color_picker_move_down_button_text" msgid="2980968026394908307">"Уніз"</string>
-    <string name="color_picker_move_left_button_text" msgid="5354096510621766891">"Улева"</string>
-    <string name="color_picker_move_right_button_text" msgid="3811019276376031699">"Управа"</string>
+    <string name="color_picker_apply_button_text" msgid="7289386335519026969">"Пацвердзіць"</string>
+    <string name="color_picker_move_up_button_text" msgid="2311395173938120878">"Перамясціць на адзін піксель уверх"</string>
+    <string name="color_picker_move_down_button_text" msgid="1122879554247439475">"Перамясціць на адзін піксель уніз"</string>
+    <string name="color_picker_move_left_button_text" msgid="5045311859056666668">"Перамясціць на адзін піксель улева"</string>
+    <string name="color_picker_move_right_button_text" msgid="8386677740458498528">"Перамясціць на адзін піксель управа"</string>
+    <string name="color_picker_selected_color_description" msgid="2002028496069821449">"Колер: <xliff:g id="COLOR_HEX">%1$s</xliff:g>"</string>
+    <string name="color_picker_description" msgid="4766216513059803408">"Сродак выбару колеру"</string>
 </resources>

@@ -53,4 +53,5 @@
     <dimen name="focus_ring_stroke_width">3dp</dimen>
     <dimen name="focus_ring_inset">2dp</dimen>
 
+    <dimen name="additional_outline_width">1dp</dimen>
 </resources>

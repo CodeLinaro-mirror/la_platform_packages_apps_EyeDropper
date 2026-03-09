@@ -24,6 +24,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
@@ -34,21 +35,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -63,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -95,6 +93,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -110,18 +109,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.roundToIntSize
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.eyedropper.R
 import com.android.eyedropper.ui.utils.LONG_PRESS_MOVE_PX
@@ -143,6 +140,7 @@ import kotlin.math.sqrt
 
 object TouchscreenReticleTestTags {
     const val CANVAS = "canvas"
+    const val HEX_COLOR_TEXT = "hexColorText"
     const val ARROW_BUTTONS_OVERLAY = "arrowButtonsOverlay"
     const val APPLY_BUTTON = "apply"
     const val CANCEL_BUTTON = "cancel"
@@ -177,6 +175,7 @@ private data class ArrowInfo(
 fun TouchscreenReticle(
     modifier: Modifier = Modifier,
     viewModel: TouchscreenViewModel,
+    onDispatchKeyEvent: (android.view.KeyEvent) -> Boolean = { false },
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -237,10 +236,18 @@ fun TouchscreenReticle(
 
     // The fullscreen container that receives input and draws the reticle
     Box(modifier = modifier.fillMaxSize()) {
+        val contentDescription = stringResource(R.string.color_picker_description)
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(TouchscreenReticleTestTags.CANVAS)
+                .semantics { this.contentDescription = contentDescription }
+                .onPreviewKeyEvent { event ->
+                    if (onDispatchKeyEvent(event.nativeKeyEvent)) {
+                        return@onPreviewKeyEvent true
+                    }
+                    false
+                }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { _ ->
@@ -309,15 +316,11 @@ fun TouchscreenReticle(
                                 }
 
                                 PointerEventType.Enter -> {
-                                    viewModel.updateHasCursor(true, inputMode)
-                                }
-
-                                PointerEventType.Exit -> {
-                                    viewModel.updateHasCursor(false, inputMode)
+                                    viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
 
                                 PointerEventType.Press -> {
-                                    viewModel.updateHasCursor(true, inputMode)
+                                    viewModel.updateHasCursor(true, inputMode, newPos)
                                 }
                             }
                         }
@@ -417,7 +420,6 @@ fun TouchscreenReticle(
                 val newPosition =
                     bitmapPointerPosition.convertArrowPressToBitmapPosition(
                         direction,
-                        bitmapSize,
                         keyMoveAmountPx * multiplier
                     )
                 viewModel.updateBitmapPointerPosition(newPosition, InputMode.TOUCHSCREEN)
@@ -429,9 +431,11 @@ fun TouchscreenReticle(
                 color = Color(uiState.hoveredColor),
                 onApply = viewModel.sendColorResult!!,
                 onCancel = viewModel.sendAbortResult!!,
+                outlineColor = drawProps.config.additionalOutlineColor,
                 modifier = Modifier
+                    .align(AbsoluteAlignment.TopLeft)
                     .onSizeChanged { controlsSize = it }
-                    .offset {
+                    .absoluteOffset {
                         calculateControlsOffset(
                             uiState.reticleDirection,
                             reticleInnerCircleCenter,
@@ -446,7 +450,9 @@ fun TouchscreenReticle(
                 arcRadius = arcRadius,
                 arrowPressHandler = arrowPressHandler,
                 tint = drawProps.config.reticleOutlineColor,
-                modifier = Modifier.testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(TouchscreenReticleTestTags.ARROW_BUTTONS_OVERLAY)
             )
         }
     }
@@ -479,13 +485,13 @@ private fun ArrowButtonsOverlay(
             ),
             ArrowInfo(
                 ReticleDirectionButton.LEFT,
-                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                Icons.Default.KeyboardArrowLeft,
                 R.string.color_picker_move_left_button_text,
                 TouchscreenReticleTestTags.LEFT_BUTTON
             ),
             ArrowInfo(
                 ReticleDirectionButton.RIGHT,
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                Icons.Default.KeyboardArrowRight,
                 R.string.color_picker_move_right_button_text,
                 TouchscreenReticleTestTags.RIGHT_BUTTON
             )
@@ -499,7 +505,8 @@ private fun ArrowButtonsOverlay(
                 arcRadius = arcRadius,
                 onTap = { arrowPressHandler(info.direction, 1) },
                 onLongPress = { arrowPressHandler(info.direction, LONG_PRESS_MOVE_PX) },
-                tint = tint
+                tint = tint,
+                modifier = Modifier.align(AbsoluteAlignment.TopLeft)
             )
         }
     }
@@ -513,15 +520,16 @@ private fun ArrowButton(
     onTap: () -> Unit,
     onLongPress: () -> Unit,
     tint: Color,
+    modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val iconButtonSize = dimensionResource(R.dimen.icon_button_size)
     val iconSize = dimensionResource(R.dimen.icon_size)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(iconButtonSize)
             .testTag(arrowInfo.testTag)
-            .offset {
+            .absoluteOffset {
                 val position = reticleInnerCircleCenter.getArrowPositionAroundCenter(
                     arrowInfo.direction,
                     (iconButtonSize / 2).toPx().roundToInt(),
@@ -636,6 +644,7 @@ private fun Controls(
     color: Color,
     onApply: () -> Unit,
     onCancel: () -> Unit,
+    outlineColor: Color,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -643,6 +652,7 @@ private fun Controls(
         shape = RoundedCornerShape(size = dimensionResource(R.dimen.controls_corner_radius)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = dimensionResource(R.dimen.controls_shadow_elevation),
+        border = BorderStroke(dimensionResource(R.dimen.additional_outline_width), outlineColor)
     ) {
         val padding = dimensionResource(R.dimen.controls_padding_small)
         val paddingLarge = dimensionResource(R.dimen.controls_padding_large)
@@ -658,10 +668,16 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val hexCode = "%06X".format(Locale.ROOT, color.toArgb() and 0xFFFFFF)
-            val colorDescription = stringResource(R.string.color_picker_selected_color_description, hexCode)
+            val colorDescription =
+                stringResource(R.string.color_picker_selected_color_description, hexCode)
             Text(
                 text = "#$hexCode",
-                modifier = Modifier.semantics { contentDescription = colorDescription },
+                modifier = Modifier
+                    .testTag(TouchscreenReticleTestTags.HEX_COLOR_TEXT)
+                    .semantics {
+                        contentDescription = colorDescription
+                        liveRegion = LiveRegionMode.Polite
+                    },
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontFamily = FontFamily.Monospace,
                 ),
@@ -851,6 +867,12 @@ private fun DrawScope.drawReticleBackground(
             path = path,
             color = drawProps.config.reticleBackgroundColor,
         )
+
+        drawPath(
+            path = path,
+            color = drawProps.config.additionalOutlineColor,
+            style = Stroke(width = drawProps.dimensions.additionalOutlineWidthPx)
+        )
     }
 }
 
@@ -988,7 +1010,6 @@ private fun Offset.convertDragToBitmapPosition(
  */
 private fun Offset.convertArrowPressToBitmapPosition(
     direction: ReticleDirectionButton,
-    bitmapSize: IntSize,
     moveAmountPx: Int = 1,
 ): Offset {
     val bitmapOffset = when (direction) {
@@ -997,11 +1018,7 @@ private fun Offset.convertArrowPressToBitmapPosition(
         ReticleDirectionButton.LEFT -> Offset(-moveAmountPx.toFloat(), 0f)
         ReticleDirectionButton.RIGHT -> Offset(moveAmountPx.toFloat(), 0f)
     }
-    val newBitmapPosition = this + bitmapOffset
-    return Offset(
-        newBitmapPosition.x.coerceIn(0f, (bitmapSize.width - 1).toFloat()),
-        newBitmapPosition.y.coerceIn(0f, (bitmapSize.height - 1).toFloat()),
-    )
+    return this + bitmapOffset
 }
 
 /**

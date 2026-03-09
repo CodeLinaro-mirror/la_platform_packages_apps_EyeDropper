@@ -135,7 +135,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -157,7 +157,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -175,7 +175,7 @@ class EyeDropperControllerServiceTest {
 
         assertThrows(RuntimeException::class.java) {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                service.showUiOverlay(onSelectColor, onAbort)
+                service.showUiOverlay(displayId, onSelectColor, onAbort)
             }
         }
     }
@@ -190,7 +190,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -205,7 +205,7 @@ class EyeDropperControllerServiceTest {
         val onSelectColor: (Int) -> Unit = mock()
         val onAbort: () -> Unit = mock()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -224,7 +224,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
@@ -270,7 +270,7 @@ class EyeDropperControllerServiceTest {
         val onAbort: () -> Unit = mock()
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            service.showUiOverlay(onSelectColor, onAbort)
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
         }
         composeTestRule.waitForIdle()
 
