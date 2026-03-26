@@ -77,6 +77,7 @@ data class ReticleDimensions(
     val reticleBackgroundSmallCornerRadius: Float,
     val reticleInnerCircleSizePx: Float,
     val reticleInnerCircleOutlineWidth: Float,
+    val reticleHandleInnerOutlineWidth: Float,
     val reticlePixelBorderWidth: Float,
     val reticleCenterPixelHighlightCornerRadius: Float,
     val reticleCenterPixelHighlightStrokeWidth: Float,
@@ -146,6 +147,9 @@ fun getReticleDrawProps(density: Density): ReticleProps {
                 ),
                 reticleInnerCircleOutlineWidth = res.getDimension(
                     R.dimen.reticle_inner_circle_outline_width
+                ),
+                reticleHandleInnerOutlineWidth = res.getDimension(
+                    R.dimen.reticle_handle_inner_outline_width
                 ),
                 reticlePixelBorderWidth = res.getDimension(
                     R.dimen.reticle_pixel_border_width
