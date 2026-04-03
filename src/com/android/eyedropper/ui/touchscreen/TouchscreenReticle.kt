@@ -800,7 +800,9 @@ private fun DrawScope.drawDraggableHandle(
         drawImage(iconBitmap, iconTopLeft)
     } else {
         val radiusToHandleStrokeCenter = dimensions.reticleHandleSizePx / 2
-        val outlineOffset = dimensions.reticleHandleStrokeWidth / 2 +
+        val innerOutlineOffset = dimensions.reticleHandleStrokeWidth / 2 +
+            dimensions.reticleHandleInnerOutlineWidth / 2
+        val outerOutlineOffset = dimensions.reticleHandleStrokeWidth / 2 +
             dimensions.additionalOutlineWidthPx / 2
 
         drawIntoCanvas { canvas ->
@@ -814,10 +816,10 @@ private fun DrawScope.drawDraggableHandle(
 
         // Handle inner outline
         drawCircle(
-            color = drawProps.config.additionalOutlineColor,
-            radius = radiusToHandleStrokeCenter - outlineOffset,
+            color = drawProps.config.reticleOutlineColor,
+            radius = radiusToHandleStrokeCenter - innerOutlineOffset,
             center = handleCenter,
-            style = Stroke(width = dimensions.additionalOutlineWidthPx)
+            style = Stroke(width = dimensions.reticleHandleInnerOutlineWidth)
         )
 
         // Handle background
@@ -831,7 +833,7 @@ private fun DrawScope.drawDraggableHandle(
         // Handle outer outline
         drawCircle(
             color = drawProps.config.additionalOutlineColor,
-            radius = radiusToHandleStrokeCenter + outlineOffset,
+            radius = radiusToHandleStrokeCenter + outerOutlineOffset,
             center = handleCenter,
             style = Stroke(width = dimensions.additionalOutlineWidthPx)
         )
