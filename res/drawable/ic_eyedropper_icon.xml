@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/reticle_handle_icon_size"
+    android:height="@dimen/reticle_handle_icon_size"
+    android:viewportHeight="18"
+    android:viewportWidth="18">
+
+    <path
+        android:fillColor="#000"
+        android:pathData="m17.128,2.996 l0.1,0.11a1.45,1.45 0,0 1,-0.1 1.94l-2.51,2.51 0.743,0.743a1.45,1.45 0,0 1,-2.05 2.052l-0.39,-0.39 -7.46,7.46 -0.131,0.131H1.4a0.95,0.95 0,0 1,-0.95 -0.95v-3.928l7.592,-7.592 -0.39,-0.389a1.45,1.45 0,0 1,2.052 -2.05l0.741,0.74L12.957,0.876a1.45,1.45 0,0 1,2.05 0zM3.35,13.874v0.779h0.778L10.87,7.91l-0.778,-0.778z"
+        android:strokeColor="#fff"
+        android:strokeWidth=".9" />
+
+</vector>

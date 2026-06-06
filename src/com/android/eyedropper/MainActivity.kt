@@ -22,11 +22,7 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import com.android.eyedropper.desktop.DesktopControllerService
-import com.android.eyedropper.desktop.DesktopServiceConnection
-import com.android.eyedropper.touchscreen.TouchscreenControllerActivity
 import com.android.eyedropper.util.InputHelper
 import com.android.eyedropper.util.ScreenCaptureHelper
 import dagger.hilt.android.AndroidEntryPoint
@@ -36,98 +32,72 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 
 private const val TAG = "MainActivity"
-private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
-
-enum class Mode {
-    DESKTOP, TOUCHSCREEN
-}
 
 /**
  * The entry point of request that delegates to one of the UX implementations.
  */
 @AndroidEntryPoint(ComponentActivity::class)
 class MainActivity : Hilt_MainActivity() {
-    @Inject lateinit var inputHelper: InputHelper
-    @Inject lateinit var screenCaptureHelper: ScreenCaptureHelper
-    @Inject lateinit var displayManager: DisplayManager
-    private var desktopConnection: DesktopServiceConnection? = null
-
-    // TODO: b/399172476 - Refactor to make MainActivity not need to know which UI impl it's using
-    private lateinit var mode: Mode
-
-    // Launch touchscreen UX via startActivityForResult.
-    // Set as val because launchers must be set unconditionally
-    private val touchscreenActivityLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) {
-                val colorInt = result.data?.getIntExtra(EXTRA_COLOR, -1)!!
-                sendColor(colorInt)
-            } else {
-                Log.d(TAG, "resultCode != OK")
-                finish()
-            }
-        }
+    @Inject
+    lateinit var inputHelper: InputHelper
+    @Inject
+    lateinit var screenCaptureHelper: ScreenCaptureHelper
+    @Inject
+    lateinit var displayManager: DisplayManager
+    private var serviceConnection: EyeDropperServiceConnection? = null
+    private var setupInitiated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.d(TAG, "onCreate called")
-        if (inputHelper.isDesktopMode()) {
-            mode = Mode.DESKTOP // Set once; mode can't change during request, otherwise would abort
-            // Create Desktop UI service if doesn't exist, then bind
-            // Launch screenshot job as early as possible
-            val displayIds = displayManager.displays.map { it.displayId }
-            val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>> = displayIds.associateWith {
-                lifecycleScope.async(Dispatchers.IO) {
-                    screenCaptureHelper.captureScreenshotAsync(it)
-                }
-            }
-            desktopConnection = DesktopServiceConnection(
-                deferredScreenshotsMap, ::sendColor, ::onAbort
-            )
-        } else {
-            mode = Mode.TOUCHSCREEN
-            val intent = Intent(this, TouchscreenControllerActivity::class.java)
-            // Start activity only if initial launch
-            if (savedInstanceState == null) {
-                touchscreenActivityLauncher.launch(intent)
-            }
-        }
     }
 
-    override fun onStart() {
-        super.onStart()
-        Log.d(TAG, "onStart called")
-        when (mode) {
-            Mode.DESKTOP -> {
-                // Create Desktop UI service if doesn't exist, then bind
-                val connection = checkNotNull(desktopConnection)
-                val intent = Intent(this, DesktopControllerService::class.java)
-                if (!bindService(intent, connection, BIND_AUTO_CREATE)) {
-                    Log.e(TAG, "Failed to bind to DesktopControllerService")
-                    finish()
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Log.d(TAG, "onWindowFocusChanged called with hasFocus: $hasFocus")
+
+        if (!setupInitiated) {
+            setupInitiated = true
+
+            // Launch screenshot job
+            val displayIds = displayManager.displays.map { it.displayId }
+            val deferredScreenshotsMap: Map<Int, Deferred<Bitmap>> =
+                displayIds.associateWith { displayId ->
+                    lifecycleScope.async(Dispatchers.IO) {
+                        screenCaptureHelper.captureScreenshotAsync(displayId)
+                    }
                 }
+            serviceConnection = EyeDropperServiceConnection(
+                deferredScreenshotsMap, display.displayId, ::sendColor, ::onAbort
+            )
+
+            // Create Desktop UI service if doesn't exist, then bind
+            val connection = checkNotNull(serviceConnection)
+            val intent = Intent(this, EyeDropperControllerService::class.java)
+            if (!bindService(intent, connection, BIND_AUTO_CREATE)) {
+                Log.e(TAG, "Failed to bind to EyeDropperControllerService")
+                onAbort()
             }
-            Mode.TOUCHSCREEN -> {}
         }
     }
 
     override fun onStop() {
         Log.d(TAG, "onStop called")
         super.onStop()
-        when (mode) {
-            Mode.DESKTOP -> {
-                val connection = checkNotNull(desktopConnection)
-                if (!connection.isBound) return
-                try {
-                    unbindService(connection)
-                    connection.isBound = false
-                } catch (e: IllegalArgumentException) {
-                    Log.e(TAG, "Error unbinding service: $e")
-                } catch (e: Exception) {
-                    Log.d(TAG, "Error on onStop teardown: $e")
-                }
-            }
-            Mode.TOUCHSCREEN -> {}
+
+        // We decide to disconnect from the service here, so it doesn't make sense for us to remain
+        // even if we're here because this activity enters the background.
+        finish()
+
+        val connection = checkNotNull(serviceConnection)
+        if (!connection.isBound) return
+        try {
+            unbindService(connection)
+            connection.isBound = false
+        } catch (e: IllegalArgumentException) {
+            Log.e(TAG, "Error unbinding service: $e")
+        } catch (e: Exception) {
+            Log.d(TAG, "Error on onStop teardown: $e")
         }
     }
 
@@ -138,7 +108,7 @@ class MainActivity : Hilt_MainActivity() {
     private fun sendColor(colorInt: Int) {
         Log.d(TAG, "sendColor called! sending over $colorInt")
         val resultIntent = Intent().apply {
-            putExtra(EXTRA_COLOR, colorInt)
+            putExtra(Intent.EXTRA_COLOR, colorInt)
         }
         setResult(RESULT_OK, resultIntent)
 

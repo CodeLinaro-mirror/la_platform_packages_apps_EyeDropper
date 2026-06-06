@@ -17,7 +17,10 @@
 package com.android.eyedropper.util
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorSpace
 import android.hardware.HardwareBuffer
+import android.hardware.display.DisplayManager
 import android.os.IBinder
 import android.util.Log
 import android.view.IWindowManager
@@ -32,17 +35,28 @@ private const val TAG = "ScreenCaptureHelper"
 
 class ScreenCaptureHelper @Inject constructor(
     private val iWindowManager: IWindowManager,
+    private val displayManager: DisplayManager,
 ) {
     /**
      * Most settings are default, but set to be explicit.
      */
     private fun getScreenCaptureParams(displayId: Int): ScreenCapture.ScreenCaptureParams {
+        val display = displayManager.getDisplay(displayId)
+        val isWideColorGamut = display?.isWideColorGamut == true
+        val pixelFormat = if (isWideColorGamut) {
+            HardwareBuffer.RGBA_FP16
+        } else {
+            HardwareBuffer.RGBA_8888
+        }
+        Log.d(TAG, "isWideColorGamut for display $displayId: $isWideColorGamut"
+                + ", using pixelFormat: $pixelFormat")
+
         return ScreenCapture.ScreenCaptureParams.Builder(displayId)
             .setSecureContentPolicy(ScreenCapture.ScreenCaptureParams.SECURE_CONTENT_POLICY_REDACT)
             .setProtectedContentPolicy(
                 ScreenCapture.ScreenCaptureParams.PROTECTED_CONTENT_POLICY_REDACT
             )
-            .setPixelFormat(HardwareBuffer.RGBA_8888)
+            .setPixelFormat(pixelFormat)
             .setUseDisplayInstallationOrientation(false)
             .setPreserveDisplayColors(false)
             .setCaptureMode(ScreenCapture.ScreenCaptureParams.CAPTURE_MODE_NONE)
@@ -69,11 +83,8 @@ class ScreenCaptureHelper @Inject constructor(
                             "${result.hardwareBuffer.width}x${result.hardwareBuffer.height}"
                 )
 
-                // Can only getPixel() on software bitmap
-                val softwareBitmap = hardwareBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                    ?: throw IllegalStateException(
-                        "Error copying hardware bitmap to software bitmap")
-                deferredBitmap.complete(softwareBitmap)
+                val srgbBitmap = convertHardwareBitmapToSrgb(hardwareBitmap)
+                deferredBitmap.complete(srgbBitmap)
             }
 
             override fun onFailure(errorCode: Int) {
@@ -96,6 +107,42 @@ class ScreenCaptureHelper @Inject constructor(
         } catch (e: Exception) {
             throw RuntimeException("$RUNTIME_ERROR $e")
         }
+    }
+
+    private fun convertHardwareBitmapToSrgb(hardwareBitmap: Bitmap): Bitmap {
+        val sourceColorSpace = hardwareBitmap.colorSpace
+        if (sourceColorSpace == null || sourceColorSpace == ColorSpace.get(ColorSpace.Named.SRGB)) {
+            // Standard sRGB path. Copy hardware directly to standard 8-bit software ARGB_8888.
+            return copyHardwareToSoftware(hardwareBitmap, Bitmap.Config.ARGB_8888)
+        }
+
+        // Wide Color Gamut (Display P3) path:
+        // Copy hardware to a temporary high-precision software bitmap first.
+        val tempSoftwareBitmap = copyHardwareToSoftware(hardwareBitmap, Bitmap.Config.RGBA_F16)
+
+        // Create our final software bitmap in sRGB color space.
+        val srgbBitmap = Bitmap.createBitmap(
+            tempSoftwareBitmap.width,
+            tempSoftwareBitmap.height,
+            Bitmap.Config.ARGB_8888,
+            tempSoftwareBitmap.hasAlpha(),
+            ColorSpace.get(ColorSpace.Named.SRGB)
+        )
+
+        // Draw the temporary software bitmap onto the sRGB bitmap.
+        // Since both are now software bitmaps, this is fully supported, and the Canvas
+        // performs a highly accurate color space conversion from Display P3 to sRGB.
+        val canvas = Canvas(srgbBitmap)
+        canvas.drawBitmap(tempSoftwareBitmap, 0f, 0f, null)
+
+        tempSoftwareBitmap.recycle()
+
+        return srgbBitmap
+    }
+
+    private fun copyHardwareToSoftware(hardwareBitmap: Bitmap, config: Bitmap.Config): Bitmap {
+        return hardwareBitmap.copy(config, false)
+            ?: throw IllegalStateException("Error copying hardware bitmap to software bitmap")
     }
 
     companion object {

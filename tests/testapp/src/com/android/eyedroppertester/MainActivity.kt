@@ -16,7 +16,6 @@
 
 package com.android.eyedroppertester
 
-import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -37,10 +36,6 @@ import com.android.eyedroppertester.ui.MainViewModel
 
 private const val TAG = "TestMainActivity"
 
-private const val EYE_DROPPER_PACKAGE = "com.android.eyedropper"
-private const val EYE_DROPPER_ACTIVITY_CLASS = "com.android.eyedropper.MainActivity"
-private const val EXTRA_COLOR = "com.android.eyedropper.extra.COLOR"
-
 /**
  * The entry point activity that starts EyeDropper and observes the ColorState
  * to trigger recomposition when a new color is received as a result.
@@ -50,7 +45,7 @@ class MainActivity : ComponentActivity() {
     private val activityLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
-                val colorInt = result.data?.getIntExtra(EXTRA_COLOR, Color.BLACK)
+                val colorInt = result.data?.getIntExtra(Intent.EXTRA_COLOR, Color.BLACK)
                 mainViewModel.updateColor(colorInt ?: Color.BLACK)
                 Log.d(TAG, "resultCode == OK, set color to $colorInt")
             } else {
@@ -79,9 +74,7 @@ class MainActivity : ComponentActivity() {
     private fun launchEyeDropper(launcher: ActivityResultLauncher<Intent>) {
         // Explicit intent to launch EyeDropper
         // TODO: b/399172476 - Add `OPEN_EYE_DROPPER` to Intent class.
-        val eyeDropperIntent = Intent().apply {
-            component = ComponentName(EYE_DROPPER_PACKAGE, EYE_DROPPER_ACTIVITY_CLASS)
-        }
+        val eyeDropperIntent = Intent(Intent.ACTION_OPEN_EYE_DROPPER)
         Log.d(TAG, "EyeDropper launched")
         launcher.launch(eyeDropperIntent)
     }

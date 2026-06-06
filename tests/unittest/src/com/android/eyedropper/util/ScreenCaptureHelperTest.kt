@@ -76,6 +76,12 @@ class ScreenCaptureHelperTest {
     )
     private val mockResult = ScreenCapture.ScreenCaptureResult(mockColorSpace, mockHardwareBuffer)
 
+    private val mockDisplayP3ColorSpace = ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+    private val mockDisplayP3Result = ScreenCapture.ScreenCaptureResult(
+        mockDisplayP3ColorSpace,
+        mockHardwareBuffer
+    )
+
     @Before
     fun setUp() {
         hiltRule.inject()
@@ -96,6 +102,22 @@ class ScreenCaptureHelperTest {
             assertThat(bitmap.width).isEqualTo(1)
             assertThat(bitmap.height).isEqualTo(1)
             assertThat(bitmap.config).isEqualTo(Bitmap.Config.ARGB_8888)
+        }
+    }
+
+    @Test
+    fun captureScreenshotAsync_onSuccessDisplayP3_returnsSrgbBitmap() {
+        mockIWindowManager.stub {
+            on { screenCapture(any(), any()) } doAnswer { invocation ->
+                val callback = invocation.arguments[1] as IScreenCaptureCallback
+                callback.onSuccess(mockDisplayP3Result)
+                null
+            }
+        }
+        runBlocking {
+            val bitmap = screenCaptureHelper.captureScreenshotAsync(displayId)
+            assertThat(bitmap).isNotNull()
+            assertThat(bitmap.colorSpace).isEqualTo(ColorSpace.get(ColorSpace.Named.SRGB))
         }
     }
 

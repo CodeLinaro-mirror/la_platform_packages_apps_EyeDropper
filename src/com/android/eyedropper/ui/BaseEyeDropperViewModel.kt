@@ -77,7 +77,7 @@ abstract class BaseEyeDropperViewModel(
      * This sets the bitmap and configures the callbacks to return the result from the bitmap.
      * May be overridden to initialize additional attributes used by subclasses.
      */
-    open fun initialize(
+    fun initialize(
         bitmap: Bitmap,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit
@@ -106,7 +106,7 @@ abstract class BaseEyeDropperViewModel(
     /**
      * The setter for [bitmapPointerPosition].
      */
-    open fun updateBitmapPointerPosition(newOffset: Offset) {
+    protected open fun updateBitmapPointerPosition(newOffset: Offset) {
         if (!isInitialized.value) return
         val newX = newOffset.x
         val newY = newOffset.y
