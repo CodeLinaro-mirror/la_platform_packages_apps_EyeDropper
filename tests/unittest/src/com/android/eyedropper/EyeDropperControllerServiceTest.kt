@@ -55,6 +55,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 
@@ -285,5 +286,86 @@ class EyeDropperControllerServiceTest {
         val currentNightMode = capturedView.context.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK
         assertThat(currentNightMode).isEqualTo(Configuration.UI_MODE_NIGHT_YES)
+    }
+
+    @Test
+    fun showUiOverlay_whenScreenshotCaptureFails_abortsCleanly() {
+        val failedDeferredBitmap = CompletableDeferred<Bitmap>()
+        failedDeferredBitmap.completeExceptionally(RuntimeException("Screenshot failed"))
+        service.displayIdToDeferredScreenshotMap =
+            mapOf(Pair(displayId, failedDeferredBitmap))
+
+        val onSelectColor: (Int) -> Unit = mock()
+        val onAbort: () -> Unit = mock()
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(displayId, onSelectColor, onAbort)
+        }
+        composeTestRule.waitForIdle()
+
+        verify(onAbort).invoke()
+    }
+
+    @Test
+    fun showUiOverlay_whenOneOfMultipleDisplaysFails_showsWorkingDisplayAndDoesNotAbort() {
+        val workingDisplayId = 0
+        val failingDisplayId = 1
+
+        val workingDeferredBitmap = CompletableDeferred(
+            Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        )
+        val failingDeferredBitmap = CompletableDeferred<Bitmap>()
+        failingDeferredBitmap.completeExceptionally(RuntimeException("Screenshot failed"))
+
+        service.displayIdToDeferredScreenshotMap = mapOf(
+            Pair(workingDisplayId, workingDeferredBitmap),
+            Pair(failingDisplayId, failingDeferredBitmap)
+        )
+
+        val onSelectColor: (Int) -> Unit = mock()
+        val onAbort: () -> Unit = mock()
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(workingDisplayId, onSelectColor, onAbort)
+        }
+        composeTestRule.waitForIdle()
+
+        verify(mockWindowHelper).addFocusedTransparentOverlay(any(), any())
+        verify(onAbort, never()).invoke()
+    }
+
+    @Test
+    fun showUiOverlay_staleScreenshotFailureFromPreviousSession_ignoredByNewSession() {
+        // Session 1: Stale deferred that throws after session 2 starts
+        val staleDeferredBitmap = CompletableDeferred<Bitmap>()
+        service.displayIdToDeferredScreenshotMap =
+            mapOf(Pair(displayId, staleDeferredBitmap))
+
+        val onSelectColor1: (Int) -> Unit = mock()
+        val onAbort1: () -> Unit = mock()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(displayId, onSelectColor1, onAbort1)
+            service.removeUiOverlay()
+        }
+
+        // Session 2: Fresh session with working bitmap
+        val workingDeferredBitmap =
+            CompletableDeferred(Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888))
+        service.displayIdToDeferredScreenshotMap =
+            mapOf(Pair(displayId, workingDeferredBitmap))
+
+        val onSelectColor2: (Int) -> Unit = mock()
+        val onAbort2: () -> Unit = mock()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            service.showUiOverlay(displayId, onSelectColor2, onAbort2)
+        }
+
+        // Complete the stale deferred from Session 1 with an exception AFTER Session 2 is active
+        staleDeferredBitmap.completeExceptionally(RuntimeException("Stale failure"))
+        composeTestRule.waitForIdle()
+
+        // Session 2 should not be aborted by Session 1's stale failure
+        verify(onAbort2, never()).invoke()
+        verify(mockWindowHelper).addFocusedTransparentOverlay(any(), any())
     }
 }
