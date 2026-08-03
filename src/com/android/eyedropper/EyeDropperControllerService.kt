@@ -64,6 +64,7 @@ import com.android.eyedropper.util.WindowHelper
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 
@@ -102,6 +103,8 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
     private var hasOverlayShown = false // "Overlay" refers to all overlays across all displays
 
     private lateinit var displayIds: Set<Int>
+    private var failedScreenshotsCount = 0
+    private var requestSequenceNumber = 0
     lateinit var displayIdToDeferredScreenshotMap: Map<Int, Deferred<Bitmap>>
 
     @VisibleForTesting
@@ -190,6 +193,9 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         if (hasOverlayShown) return
         hasOverlayShown = true
         this.onAbort = onAbort
+        failedScreenshotsCount = 0
+        requestSequenceNumber++
+        val currentRequestSeq = requestSequenceNumber
 
         val isDesktopMode = inputHelper.isDesktopMode()
 
@@ -226,6 +232,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                 displayId,
                 wrappedOnSelectColor,
                 wrappedOnAbort,
+                currentRequestSeq,
             )
         }
 
@@ -242,6 +249,7 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         if (!hasOverlayShown) return
         hasOverlayShown = false
         onAbort = null
+        failedScreenshotsCount = 0
 
         displayIds.forEach { displayId -> teardownViewResources(displayId) }
 
@@ -283,11 +291,25 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         displayId: Int,
         onColorSelected: (Int) -> Unit,
         onSelectionCanceled: () -> Unit,
+        currentRequestSeq: Int,
     ) {
         Log.d(TAG, "Initializing overlay view for display $displayId...")
 
         lifecycleScope.launch {
-            val screenshotBitmap = displayIdToDeferredScreenshotMap[displayId]!!.await()
+            val screenshotBitmap = try {
+                displayIdToDeferredScreenshotMap[displayId]!!.await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!isSessionActive(hasOverlayShown, currentRequestSeq, requestSequenceNumber)) {
+                    return@launch
+                }
+                onScreenshotCaptureFailed(displayId, onSelectionCanceled, e)
+                return@launch
+            }
+            if (!isSessionActive(hasOverlayShown, currentRequestSeq, requestSequenceNumber)) {
+                return@launch
+            }
             val displayComponent = displayIdToDisplayComponentsMap[displayId]!!
 
             val selectColorView = displayComponent.selectColorView
@@ -335,6 +357,23 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
         }
     }
 
+    private fun onScreenshotCaptureFailed(
+        displayId: Int,
+        onSelectionCanceled: () -> Unit,
+        e: Exception,
+    ) {
+        Log.e(
+            TAG,
+            "Failed to capture screenshot for display $displayId, skipping overlay",
+            e,
+        )
+        failedScreenshotsCount++
+        if (failedScreenshotsCount == displayIds.size) {
+            Log.e(TAG, "All display screenshot captures failed, aborting EyeDropper")
+            onSelectionCanceled()
+        }
+    }
+
     private fun teardownViewResources(displayId: Int) {
         Log.d(TAG, "Removing overlay for display $displayId...")
         displayIdToDisplayComponentsMap[displayId]?.let { displayComponent ->
@@ -347,5 +386,13 @@ class EyeDropperControllerService : Hilt_EyeDropperControllerService(),
                 Log.e(TAG, "Error removing overlay on display $displayId: $e")
             }
         }
+    }
+
+    companion object {
+        private fun isSessionActive(
+            hasOverlayShown: Boolean,
+            currentRequestSeq: Int,
+            latestRequestSeq: Int,
+        ): Boolean = hasOverlayShown && currentRequestSeq == latestRequestSeq
     }
 }
